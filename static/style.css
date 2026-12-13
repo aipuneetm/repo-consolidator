@@ -1,0 +1,29 @@
+body { font-family: Segoe UI, Arial, sans-serif; margin: 0; color: #222; background: #f6f7f9; }
+header { background: #1f3a5f; color: #fff; padding: 12px 24px; display: flex; align-items: center; gap: 32px; }
+header h1 { font-size: 20px; margin: 0; }
+header a { color: #fff; margin-right: 16px; text-decoration: none; }
+header a:hover { text-decoration: underline; }
+main { padding: 16px 24px; max-width: 1200px; }
+section { background: #fff; border: 1px solid #dde1e6; border-radius: 6px; padding: 16px; margin-bottom: 16px; }
+h2 { font-size: 17px; margin-top: 0; }
+textarea, input { width: 100%; box-sizing: border-box; font-family: Consolas, monospace; font-size: 13px; padding: 6px; }
+button { padding: 6px 14px; cursor: pointer; border: 1px solid #8a97a8; background: #eef1f5; border-radius: 4px; }
+button.primary { background: #1f6feb; color: #fff; border-color: #1f6feb; }
+button:disabled { opacity: .5; cursor: not-allowed; }
+table { border-collapse: collapse; width: 100%; }
+th, td { border-bottom: 1px solid #e5e7eb; padding: 8px; text-align: left; vertical-align: top; }
+tr.ok td:nth-child(3) { color: #116329; }
+tr.fail td:nth-child(3) { color: #b42318; }
+pre { white-space: pre-wrap; font-size: 12px; background: #f3f4f6; padding: 8px; max-height: 300px; overflow: auto; }
+.bulk { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
+.hint, .small { color: #5b6573; font-size: 12px; }
+.muted { color: #8a8f98; }
+.error { background: #fdecea; border: 1px solid #f5c2c0; padding: 8px; margin-top: 8px; }
+.warn { background: #fff8e1; border: 1px solid #f0d58c; padding: 8px; margin-top: 8px; }
+.ok-box { background: #e7f6ec; border: 1px solid #a6dcb6; padding: 8px; margin-bottom: 8px; }
+.settings label { display: block; margin-bottom: 14px; font-weight: 600; }
+.settings label input, .settings label textarea { font-weight: normal; margin-top: 4px; }
+.settings .hint { display: block; font-weight: normal; }
+#busy { position: fixed; inset: 0; background: rgba(0,0,0,.35); display: flex; align-items: center; justify-content: center; }
+#busy[hidden] { display: none; }
+#busy div { background: #fff; padding: 20px 28px; border-radius: 6px; font-size: 15px; }

@@ -1,0 +1,173 @@
+# Repo Consolidator
+
+A small web app that runs on your own computer. It takes a list of Bitbucket
+repos, clones or updates each one (branch `master`), and packs the source files
+of each repo into **one `.txt` file**, so the code can be uploaded to Copilot
+for investigation.
+
+```
+PAY/payment-service   ──clone/update──►  C:\Users\you\RepoConsolidator\clones\PAY\payment-service
+                      ──pack──────────►  C:\Users\you\RepoConsolidator\packed\payment-service-all-20261213-173005.txt
+```
+
+## Investigation workflow
+
+1. Upload the global index and your base prompt to Copilot and ask which repos are relevant.
+2. Paste Copilot's list into Repo Consolidator, one repo per line as `PROJECT/repo`.
+3. Click **Clone** (or **Update** if a clone already exists). If you are in a hurry you can skip this and pack what is already cloned.
+4. Click **Pack** for each repo (or **Pack all cloned**).
+5. Upload the packed `.txt` files to Copilot and ask it to use them as the codebase.
+
+## Requirements
+
+| What | Version | Check with |
+|------|---------|------------|
+| Windows 10/11 (also works on macOS/Linux) | | |
+| Python | 3.9 or newer | `python --version` |
+| Git for Windows | any recent version | `git --version` |
+| Access to Bitbucket | your normal single sign-on | clone any repo once by hand |
+
+### Python dependencies
+
+Only **one** package is needed. It is listed in `requirements.txt`:
+
+| Package | Why |
+|---------|-----|
+| `Flask>=3.0,<4` | the small web server that shows the pages |
+
+Flask installs its own helpers automatically: Werkzeug, Jinja2, MarkupSafe,
+itsdangerous, click, blinker (and colorama on Windows).
+
+For running the tests only: `pytest` (in `requirements-dev.txt`).
+
+Everything else is the Python standard library (`os`, `subprocess`, `json`,
+`pathlib`, `re`, `datetime`).
+
+## Install and run (Windows)
+
+1. Download this repo: green **Code** button → **Download ZIP**, then unzip it, for example to `C:\tools\repo-consolidator`.
+2. Double-click **`run.bat`**.
+   - The first time, it creates a private Python environment in `.venv` and installs Flask (needs access to pip / your company's package mirror).
+   - Then it starts the app and opens http://127.0.0.1:5000 in your browser.
+3. Open **Settings** first and set at least the **Bitbucket base URL** (see below).
+4. To stop the app, close the black command window (or press Ctrl+C in it).
+
+Manual start instead of `run.bat`:
+
+```bat
+cd C:\tools\repo-consolidator
+python -m venv .venv
+.venv\Scripts\python.exe -m pip install -r requirements.txt
+.venv\Scripts\python.exe app.py
+```
+
+Options: `python app.py --port 5050` (other port), `python app.py --no-browser`.
+
+The app listens on `127.0.0.1` only, so nobody else on the network can open it.
+
+## Settings
+
+Edit on the **Settings** page. They are stored in `settings.json` next to `app.py`
+(created on first start, not committed to git).
+
+| Setting | Default | Meaning |
+|---------|---------|---------|
+| Clone base folder | `%USERPROFILE%\RepoConsolidator\clones` | Each repo is cloned to `<folder>\<PROJECT>\<repo>`. Keep it short, for example `C:\repos`, to avoid long-path problems. |
+| Packed files folder | `%USERPROFILE%\RepoConsolidator\packed` | Where the `.txt` files are written. |
+| Bitbucket base URL | `https://bitbucket.mycompany.com` | Your Bitbucket server address. **Change this.** |
+| Clone URL pattern | `{base_url}/scm/{project_lower}/{repo}.git` | How the clone URL is built. Open any repo in Bitbucket, click **Clone**, copy the HTTPS URL and compare. Placeholders: `{base_url}`, `{project}`, `{project_lower}`, `{repo}`. For SSH use for example `ssh://git@bitbucket.mycompany.com:7999/{project_lower}/{repo}.git`. |
+| Branch | `master` | Branch that is cloned and updated. |
+| File extensions to pack | `.java .xml .yml .yaml .properties .json .md .txt .adoc .vm .conf .cfg .sql .xsd .wsdl .gradle .kts` | Only these files go into the packed file (case-insensitive). |
+| Folders to skip | `.git .svn .hg .idea .vscode .settings .gradle .mvn target build out bin dist node_modules __pycache__ .venv venv` | Build output, IDE and dependency folders. Matched by name anywhere in the repo, case-insensitive. Remove a name here if real source code lives in such a folder. |
+| Git timeout | 900 seconds | Longest time one git command may run. |
+
+## The repo list
+
+One repo per line as `PROJECT/repo`. To make pasting from Copilot easy, these also work:
+`- PAY/svc`, `1. PAY/svc`, `` `PAY/svc` ``, `PAY/svc.git`, and full Bitbucket URLs such as
+`https://bitbucket.mycompany.com/projects/PAY/repos/svc/browse`.
+Blank lines and lines starting with `#` are ignored. Lines that cannot be understood are shown in red.
+
+## What Clone, Update and Pack do
+
+* **Clone**: `git clone --branch master --single-branch <url> <clone folder>\<PROJECT>\<repo>`
+* **Update**: `git checkout master` then `git pull --ff-only origin master` in the existing clone.
+  `--ff-only` means local edits are never overwritten; if you changed files in the clone, Update stops and shows git's message.
+* **Pack**: walks the clone, takes the files with the listed extensions, skips the listed folders and binary files, and writes
+  `<repo>-all-<YYYYMMDD-HHMMSS>.txt`. Each run creates a new file; older packs are kept. The page shows the date of the newest pack.
+
+The git commands run with your normal git setup, so they use your Bitbucket single sign-on
+(Git Credential Manager) or SSH key. The app never asks for or stores passwords.
+Every result has a **details** link that shows the exact git command and its output.
+
+## Packed file format
+
+```text
+################################################################################
+# PACKED REPOSITORY: PAY/payment-service
+# Branch: master   Commit: a1b2c3d (2026-12-01)
+# Packed at: 2026-12-13 17:30:05   Files: 42
+# Every file below starts with a "FILE: <full path>" header line and ends
+# with an "END OF FILE: <full path>" line. Paths start with the repo name.
+################################################################################
+
+TABLE OF CONTENTS
+payment-service/pom.xml
+payment-service/src/main/java/com/acme/pay/PaymentService.java
+
+================================================================================
+FILE: payment-service/pom.xml
+================================================================================
+<project> ... </project>
+======================== END OF FILE: payment-service/pom.xml ========================
+```
+
+* Paths always use `/` and start with the repo name, so the full folder hierarchy is visible.
+* Line endings are normalised to `\n`. Files that are not UTF-8 (for example Windows-1252) are still read.
+* Files containing NUL bytes are treated as binary and skipped; they are listed in the Pack **details**.
+
+## Troubleshooting
+
+| Problem | What to do |
+|---------|------------|
+| `python` is not recognised | Install Python 3.9+ and tick "Add python.exe to PATH", or use `py` instead of `python`. |
+| `pip install` fails | Your company may use an internal package mirror or proxy. Ask IT for the pip settings (`pip config set global.index-url <mirror>` or `set HTTPS_PROXY=...`) and run `run.bat` again. |
+| "git was not found" | Install Git for Windows and reopen the command window. |
+| Clone fails with `Authentication failed` or `could not read Username` | Clone one repo by hand in a command prompt (`git clone <url>`) and sign in once; Git Credential Manager then remembers it. |
+| Clone fails with `not found` / `repository does not exist` | Check the Bitbucket base URL and Clone URL pattern in Settings against the clone URL Bitbucket shows. |
+| `Filename too long` | The app already passes `core.longpaths=true`. Also choose a short Clone base folder such as `C:\repos`. |
+| Update fails with "would be overwritten" or "Not possible to fast-forward" | Someone edited files in the clone. Run `git status` in that folder, then `git checkout -- .` (drops local edits) or delete the folder and Clone again. |
+| Port 5000 is already used | `run.bat --port 5050` |
+| Two projects have a repo with the same name | Their packed files share the name prefix; the page warns about this. |
+
+## Project structure (for reading the code)
+
+```
+app.py                       Web routes (Flask): home page, buttons, settings page, start-up
+consolidator/settings.py     Default settings, load/save settings.json
+consolidator/repo_list.py    Parse the pasted repo list into PROJECT/repo pairs
+consolidator/git_ops.py      Build clone URL, run git clone / checkout / pull
+consolidator/packer.py       Find files, read them as text, write the packed .txt
+templates/                   HTML pages (Jinja2): base.html, index.html, settings.html
+static/style.css             Page styling
+tests/                       Automated tests (pytest), using local test git repos
+run.bat                      Windows starter
+requirements.txt             Runtime dependency (Flask)
+requirements-dev.txt         Test dependency (pytest)
+```
+
+## Running the tests
+
+```bat
+.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+.venv\Scripts\python.exe -m pytest -v
+```
+
+The tests create temporary git repositories on disk that act as a fake Bitbucket, then clone,
+update and pack them through the real web app. They also run automatically on Windows and Linux
+on every push (GitHub Actions, see `.github/workflows/tests.yml`).
+
+## Planned / possible later
+
+* Split very large packed files into parts (`<repo>-all-<datetime>-part1.txt`, ...) if Copilot upload limits require it.
+  The packer already builds each file block separately (`render_file_block`), so this is a small change in `pack_repo`.

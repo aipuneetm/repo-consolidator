@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% block content %}
+
+<section>
+  <h2>1. Repo list</h2>
+  <p class="hint">Paste the repos Copilot suggested, one per line as <code>PROJECT/repo</code>.</p>
+  <form method="post" action="{{ url_for('save_repo_list') }}">
+    <textarea name="repo_list" rows="8" placeholder="PAY/payment-service&#10;PAY/payment-api&#10;CORE/common-utils">{{ repo_text }}</textarea>
+    <button type="submit">Load repo list</button>
+  </form>
+  {% if errors %}
+    <div class="error">
+      These lines were not understood and are ignored:
+      <ul>{% for line in errors %}<li><code>{{ line }}</code></li>{% endfor %}</ul>
+    </div>
+  {% endif %}
+  {% if duplicates %}
+    <div class="warn">
+      The same repo name is used in more than one project: {{ duplicates|join(", ") }}.
+      Their packed files have the same name prefix, so the newest pack of either one shows as "last packed".
+    </div>
+  {% endif %}
+</section>
+
+{% if results %}
+<section>
+  <h2>Last action</h2>
+  <table>
+    <tr><th>Repo</th><th>Action</th><th>Result</th></tr>
+    {% for r in results %}
+    <tr class="{{ 'ok' if r.ok else 'fail' }}">
+      <td>{{ r.repo }}</td>
+      <td>{{ r.action }}</td>
+      <td>
+        {{ "OK" if r.ok else "FAILED" }}: {{ r.message }}
+        {% if r.output %}<details><summary>details</summary><pre>{{ r.output }}</pre></details>{% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+</section>
+{% endif %}
+
+{% if statuses %}
+<section>
+  <h2>2. Clone or update, then 3. Pack</h2>
+  <div class="bulk">
+    <form method="post" action="{{ url_for('action') }}"><input type="hidden" name="action" value="clone"><input type="hidden" name="target" value="all"><button>Clone all missing</button></form>
+    <form method="post" action="{{ url_for('action') }}"><input type="hidden" name="action" value="update"><input type="hidden" name="target" value="all"><button>Update all cloned</button></form>
+    <form method="post" action="{{ url_for('action') }}"><input type="hidden" name="action" value="pack"><input type="hidden" name="target" value="all"><button class="primary">Pack all cloned</button></form>
+    <form method="post" action="{{ url_for('open_packed_folder') }}"><button>Open packed folder</button></form>
+  </div>
+  <p class="hint">Clones go to <code>{{ settings.clone_base_folder }}</code>. Packed files go to <code>{{ settings.packed_folder }}</code>. Branch: <code>{{ settings.branch }}</code>.</p>
+
+  <table>
+    <tr><th>Repo</th><th>Local clone</th><th>Git</th><th>Last packed</th><th>Pack</th></tr>
+    {% for s in statuses %}
+    <tr>
+      <td><strong>{{ s.key }}</strong><br><span class="small">{{ s.url }}</span></td>
+      <td>
+        {% if s.cloned %}Cloned<br><span class="small">{{ s.commit }}</span>
+        {% else %}<span class="muted">Not cloned</span>{% endif %}
+      </td>
+      <td>
+        <form method="post" action="{{ url_for('action') }}">
+          <input type="hidden" name="target" value="{{ s.key }}">
+          {% if s.cloned %}
+            <button name="action" value="update">Update</button>
+          {% else %}
+            <button name="action" value="clone">Clone</button>
+          {% endif %}
+        </form>
+      </td>
+      <td>
+        {% if s.last_pack %}{{ s.last_pack }}<br><span class="small">{{ s.last_pack_file }}</span>
+        {% else %}<span class="muted">Never</span>{% endif %}
+      </td>
+      <td>
+        <form method="post" action="{{ url_for('action') }}">
+          <input type="hidden" name="target" value="{{ s.key }}">
+          <button name="action" value="pack" {% if not s.cloned %}disabled title="Clone first"{% endif %}>Pack</button>
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+</section>
+{% endif %}
+
+{% endblock %}

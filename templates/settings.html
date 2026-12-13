@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block content %}
+<section>
+  <h2>Settings</h2>
+  {% if message %}<div class="ok-box">{{ message }}</div>{% endif %}
+  <p class="hint">Saved in <code>settings.json</code> next to <code>app.py</code>.</p>
+  <form method="post" class="settings">
+    <label>Clone base folder
+      <input name="clone_base_folder" value="{{ settings.clone_base_folder }}">
+      <span class="hint">Each repo is cloned to &lt;this folder&gt;\&lt;PROJECT&gt;\&lt;repo&gt;. Keep it short on Windows, e.g. C:\repos.</span>
+    </label>
+    <label>Packed files folder
+      <input name="packed_folder" value="{{ settings.packed_folder }}">
+      <span class="hint">Where &lt;repo&gt;-all-&lt;datetime&gt;.txt files are written.</span>
+    </label>
+    <label>Bitbucket base URL
+      <input name="bitbucket_base_url" value="{{ settings.bitbucket_base_url }}">
+      <span class="hint">For example https://bitbucket.mycompany.com</span>
+    </label>
+    <label>Clone URL pattern
+      <input name="clone_url_pattern" value="{{ settings.clone_url_pattern }}">
+      <span class="hint">Placeholders: {base_url} {project} {project_lower} {repo}. Copy a repo's clone URL from Bitbucket to check the pattern matches.</span>
+    </label>
+    <label>Branch
+      <input name="branch" value="{{ settings.branch }}">
+    </label>
+    <label>File extensions to pack (one per line)
+      <textarea name="extensions" rows="8">{{ settings.extensions|join("\n") }}</textarea>
+    </label>
+    <label>Folders to skip (one per line)
+      <textarea name="excluded_dirs" rows="8">{{ settings.excluded_dirs|join("\n") }}</textarea>
+      <span class="hint">Build output, IDE and dependency folders. Matched by folder name anywhere in the repo, case-insensitive.</span>
+    </label>
+    <label>Git timeout (seconds)
+      <input name="git_timeout_seconds" type="number" min="30" value="{{ settings.git_timeout_seconds }}">
+    </label>
+    <div class="bulk">
+      <button type="submit" class="primary">Save settings</button>
+      <button type="submit" name="reset" value="1">Reset to defaults</button>
+    </div>
+  </form>
+</section>
+{% endblock %}

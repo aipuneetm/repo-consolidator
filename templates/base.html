@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Repo Consolidator</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <header>
+    <h1>Repo Consolidator</h1>
+    <nav>
+      <a href="{{ url_for('index') }}">Repos</a>
+      <a href="{{ url_for('settings_page') }}">Settings</a>
+    </nav>
+  </header>
+  <main>
+    {% block content %}{% endblock %}
+  </main>
+  <div id="busy" hidden><div>Working&hellip; git and packing can take a few minutes. Keep this tab open.</div></div>
+  <script>
+    // Show a "working" overlay while a button's request runs.
+    document.querySelectorAll("form").forEach(function (form) {
+      form.addEventListener("submit", function () {
+        document.getElementById("busy").hidden = false;
+      });
+    });
+  </script>
+</body>
+</html>
