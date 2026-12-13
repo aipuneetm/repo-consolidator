@@ -25,7 +25,7 @@ def make_repo(root):
         if isinstance(content, bytes):
             p.write_bytes(content)
         else:
-            p.write_text(content, encoding="utf-8", newline="")
+            p.write_bytes(content.encode("utf-8"))
     return root
 
 
