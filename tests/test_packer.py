@@ -158,3 +158,37 @@ def test_count_lines():
     assert packer.count_lines("") == 0
     assert packer.count_lines("a") == 1
     assert packer.count_lines("a\nb\n") == 2
+
+
+def test_repack_replaces_only_this_repos_old_packs(tmp_path):
+    repo = make_repo(tmp_path / "svc")
+    packed = tmp_path / "packed"
+    packed.mkdir()
+    others = ["svc-api-all-20261201-090000.txt", "my-svc-all-20261201-090000.txt",
+              "svc-all-notes.txt", "svc-all-20261201-090000.txt.bak", "other.txt"]
+    for name in others + ["svc-all-20261201-090000.txt", "svc-all-20261210-120000.txt"]:
+        (packed / name).write_text("old")
+    result = packer.pack_repo(repo, "PAY/svc", "svc", settings_for(tmp_path),
+                              now=datetime(2026, 12, 14, 8, 0, 0))
+    assert result.ok and "replaced 2 older pack(s)" in result.message
+    assert sorted(p.name for p in packed.iterdir()) == sorted(others + ["svc-all-20261214-080000.txt"])
+
+
+def test_repack_keeps_old_packs_when_setting_off(tmp_path):
+    repo = make_repo(tmp_path / "svc")
+    s = dict(settings_for(tmp_path), replace_old_packs=False)
+    packer.pack_repo(repo, "PAY/svc", "svc", s, now=datetime(2026, 12, 13, 8, 0, 0))
+    packer.pack_repo(repo, "PAY/svc", "svc", s, now=datetime(2026, 12, 14, 8, 0, 0))
+    assert len(packer.find_packs(tmp_path / "packed", "svc")) == 2
+
+
+def test_failed_pack_keeps_old_pack(tmp_path):
+    packed = tmp_path / "packed"
+    packed.mkdir()
+    (packed / "svc-all-20261201-090000.txt").write_text("good old pack")
+    repo = tmp_path / "svc"
+    repo.mkdir()
+    (repo / "A.java").write_bytes(b"")  # empty clone -> pack reports failure
+    result = packer.pack_repo(repo, "PAY/svc", "svc", settings_for(tmp_path))
+    assert not result.ok
+    assert (packed / "svc-all-20261201-090000.txt").read_text() == "good old pack"

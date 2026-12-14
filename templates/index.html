@@ -17,7 +17,8 @@
   {% if duplicates %}
     <div class="warn">
       The same repo name is used in more than one project: {{ duplicates|join(", ") }}.
-      Their packed files have the same name prefix, so the newest pack of either one shows as "last packed".
+      Their packed files have the same name prefix, so the newest pack of either one shows as "last packed",
+      and with "Replace old packed files" on, packing one replaces the other's pack.
     </div>
   {% endif %}
 </section>

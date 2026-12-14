@@ -17,6 +17,9 @@ Setting keys (see DEFAULT_SETTINGS):
     branch              Branch to clone / update. Always "master" in our org.
     extensions          File extensions that are packed (lower case, with dot).
     excluded_dirs       Folder names that are never packed (build output etc).
+    replace_old_packs   true: after a successful pack, delete that repo's older
+                        <repo>-all-*.txt files so only the newest is kept.
+                        false: keep every pack.
     git_timeout_seconds Max seconds a single git command may run.
     last_repo_list      The repo list last pasted on the home page (kept so
                         the page shows it again after a restart).
@@ -53,6 +56,7 @@ DEFAULT_SETTINGS = {
         ".mvn", "target", "build", "out", "bin", "dist", "node_modules",
         "__pycache__", ".venv", "venv",
     ],
+    "replace_old_packs": True,
     "git_timeout_seconds": 900,
     "last_repo_list": "",
 }

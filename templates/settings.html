@@ -31,6 +31,11 @@
       <textarea name="excluded_dirs" rows="8">{{ settings.excluded_dirs|join("\n") }}</textarea>
       <span class="hint">Build output, IDE and dependency folders. Matched by folder name anywhere in the repo, case-insensitive.</span>
     </label>
+    <label class="check">
+      <input type="checkbox" name="replace_old_packs" value="1" {% if settings.replace_old_packs %}checked{% endif %}>
+      Replace old packed files
+      <span class="hint">When a repo is packed again, delete its older &lt;repo&gt;-all-*.txt files so only the newest stays. Only that repo's files are deleted, and only after the new pack succeeded.</span>
+    </label>
     <label>Git timeout (seconds)
       <input name="git_timeout_seconds" type="number" min="30" value="{{ settings.git_timeout_seconds }}">
     </label>

@@ -174,20 +174,46 @@ def packed_file_name(repo, when):
     return f"{repo}-all-{when.strftime(TIMESTAMP_FORMAT)}.txt"
 
 
-def find_latest_pack(packed_folder, repo):
-    """Return (Path, datetime) of the newest packed file of a repo, or None."""
+def find_packs(packed_folder, repo):
+    """Return [(Path, datetime), ...] of all packed files of one repo, oldest first.
+
+    Only exact names '<repo>-all-YYYYMMDD-HHMMSS.txt' match, so the packs of
+    a repo called 'svc-api' are never mistaken for packs of 'svc'.
+    """
     folder = Path(packed_folder)
     if not folder.is_dir():
-        return None
+        return []
     pattern = re.compile(rf"^{re.escape(repo)}-all-(\d{{8}}-\d{{6}})\.txt$")
-    latest = None
+    packs = []
     for item in folder.iterdir():
         match = pattern.match(item.name)
-        if match:
-            when = datetime.strptime(match.group(1), TIMESTAMP_FORMAT)
-            if latest is None or when > latest[1]:
-                latest = (item, when)
-    return latest
+        if match and item.is_file():
+            packs.append((item, datetime.strptime(match.group(1), TIMESTAMP_FORMAT)))
+    return sorted(packs, key=lambda p: p[1])
+
+
+def find_latest_pack(packed_folder, repo):
+    """Return (Path, datetime) of the newest packed file of a repo, or None."""
+    packs = find_packs(packed_folder, repo)
+    return packs[-1] if packs else None
+
+
+def remove_old_packs(packed_folder, repo, keep_file):
+    """Delete the older packed files of one repo, keeping keep_file.
+
+    Returns (removed names, error messages). Other repos' files are never touched.
+    """
+    removed, errors = [], []
+    keep = Path(keep_file).name
+    for path, _ in find_packs(packed_folder, repo):
+        if path.name == keep:
+            continue
+        try:
+            path.unlink()
+            removed.append(path.name)
+        except OSError as exc:  # e.g. the file is open in another program
+            errors.append(f"could not delete {path.name}: {exc}")
+    return removed, errors
 
 
 def pack_repo(repo_dir, repo_key, repo_name, settings, commit="", now=None):
@@ -239,4 +265,11 @@ def pack_repo(repo_dir, repo_key, repo_name, settings, commit="", now=None):
         ok = False
         message += (". WARNING: every file in the clone is empty, so no code was packed. "
                     "Check the clone folder in Explorer: if the files are 0 KB, delete the folder and Clone again.")
+    # Replace older packs of this repo only after a good new pack was written.
+    if ok and settings.get("replace_old_packs", True):
+        removed, errors = remove_old_packs(out_dir, repo_name, out_file)
+        if removed:
+            message += f"; replaced {len(removed)} older pack(s)"
+        if errors:
+            message += "; " + "; ".join(errors)
     return PackResult(ok, message, str(out_file), len(packed_paths), skipped, total_lines)

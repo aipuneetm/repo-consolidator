@@ -67,6 +67,14 @@ def test_full_flow(test_settings, fake_bitbucket):
     assert c.get("/packed/../settings.json").status_code == 404
     assert c.get("/packed/nope.txt").status_code == 404
 
+    # packing again replaces the old pack: still exactly one file per repo
+    import time
+    time.sleep(1.1)  # packed file names have one-second resolution
+    c.post("/action", data={"action": "pack", "target": "PAY/payment-service"})
+    assert "replaced 1 older pack(s)" in c.get("/").get_data(as_text=True)
+    names = sorted(p.name for p in Path(test_settings["packed_folder"]).iterdir())
+    assert len(names) == 2 and pay_name not in names
+
 
 def test_settings_page_saves(test_settings, settings_file):
     c = client()
@@ -86,6 +94,10 @@ def test_settings_page_saves(test_settings, settings_file):
     assert s["extensions"] == [".java", ".xml", ".sql"]
     assert s["excluded_dirs"] == ["target", "build"]
     assert s["git_timeout_seconds"] == 120
+    assert s["replace_old_packs"] is False  # checkbox not ticked in this form post
+
+    c.post("/settings", data={"replace_old_packs": "1", "extensions": ".java", "excluded_dirs": ""})
+    assert settings_module.load_settings()["replace_old_packs"] is True
 
     c.post("/settings", data={"reset": "1"})
     s = settings_module.load_settings()

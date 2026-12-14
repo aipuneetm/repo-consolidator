@@ -79,6 +79,7 @@ Edit on the **Settings** page. They are stored in `settings.json` next to `app.p
 | Branch | `master` | Branch that is cloned and updated. |
 | File extensions to pack | `.java .xml .yml .yaml .properties .json .md .txt .adoc .vm .conf .cfg .sql .xsd .wsdl .gradle .kts` | Only these files go into the packed file (case-insensitive). |
 | Folders to skip | `.git .svn .hg .idea .vscode .settings .gradle .mvn target build out bin dist node_modules __pycache__ .venv venv` | Build output, IDE and dependency folders. Matched by name anywhere in the repo, case-insensitive. Remove a name here if real source code lives in such a folder. |
+| Replace old packed files | on | After a successful pack, that repo's older `<repo>-all-*.txt` files are deleted so only the newest stays. Other repos' files are never touched. Untick to keep every pack. |
 | Git timeout | 900 seconds | Longest time one git command may run. |
 
 ## The repo list
@@ -94,7 +95,8 @@ Blank lines and lines starting with `#` are ignored. Lines that cannot be unders
 * **Update**: `git checkout master` then `git pull --ff-only origin master` in the existing clone.
   `--ff-only` means local edits are never overwritten; if you changed files in the clone, Update stops and shows git's message.
 * **Pack**: walks the clone, takes the files with the listed extensions, skips the listed folders and binary files, and writes
-  `<repo>-all-<YYYYMMDD-HHMMSS>.txt`. Each run creates a new file; older packs are kept. The page shows the date of the newest pack.
+  `<repo>-all-<YYYYMMDD-HHMMSS>.txt`. Each run creates a new file and then deletes that repo's older packs
+  (setting **Replace old packed files**, on by default). The page shows the date of the newest pack.
 
 The git commands run with your normal git setup, so they use your Bitbucket single sign-on
 (Git Credential Manager) or SSH key. The app never asks for or stores passwords.

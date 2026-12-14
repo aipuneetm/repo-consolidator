@@ -195,6 +195,8 @@ def settings_page():
                     settings[key] = value
             settings["extensions"] = normalize_extensions(parse_list(request.form.get("extensions", "")))
             settings["excluded_dirs"] = parse_list(request.form.get("excluded_dirs", ""))
+            # A checkbox is only sent by the browser when it is ticked.
+            settings["replace_old_packs"] = request.form.get("replace_old_packs") == "1"
             try:
                 settings["git_timeout_seconds"] = max(30, int(request.form.get("git_timeout_seconds", "900")))
             except ValueError:
