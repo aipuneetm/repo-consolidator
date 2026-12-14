@@ -106,25 +106,34 @@ Every result has a **details** link that shows the exact git command and its out
 ################################################################################
 # PACKED REPOSITORY: PAY/payment-service
 # Branch: master   Commit: a1b2c3d (2026-12-01)
-# Packed at: 2026-12-13 17:30:05   Files: 42
+# Packed at: 2026-12-13 17:30:05   Files: 42   Lines: 5120
 # Every file below starts with a "FILE: <full path>" header line and ends
 # with an "END OF FILE: <full path>" line. Paths start with the repo name.
+# A list of all packed files is at the very end of this file.
 ################################################################################
 
-TABLE OF CONTENTS
-payment-service/pom.xml
-payment-service/src/main/java/com/acme/pay/PaymentService.java
-
 ================================================================================
-FILE: payment-service/pom.xml
+FILE: payment-service/pom.xml   (35 lines)
 ================================================================================
 <project> ... </project>
 ======================== END OF FILE: payment-service/pom.xml ========================
+
+... one block like this for every file ...
+
+################################################################################
+# LIST OF PACKED FILES (42)
+################################################################################
+payment-service/pom.xml
+payment-service/src/main/java/com/acme/pay/PaymentService.java
 ```
 
+* The code starts right after the short header. The list of file names is at the **end** on purpose:
+  some AI tools read only the start of a large file, and a long list of names at the top would use that space up.
 * Paths always use `/` and start with the repo name, so the full folder hierarchy is visible.
-* Line endings are normalised to `\n`. Files that are not UTF-8 (for example Windows-1252) are still read.
-* Files containing NUL bytes are treated as binary and skipped; they are listed in the Pack **details**.
+* Line endings are normalised to `\n`. UTF-8, UTF-16 and Windows-1252 files are all read.
+* Files containing NUL bytes (and no UTF-16 marker) are treated as binary and skipped; they are listed in the Pack **details**.
+* After Pack, the result line shows the number of files and lines of code. Click **view** under "Last packed" to open the packed file in the browser.
+* If every file in a clone is empty (0 KB), Pack shows a red warning instead of OK.
 
 ## Troubleshooting
 
@@ -138,6 +147,7 @@ FILE: payment-service/pom.xml
 | `Filename too long` | The app already passes `core.longpaths=true`. Also choose a short Clone base folder such as `C:\repos`. |
 | Update fails with "would be overwritten" or "Not possible to fast-forward" | Someone edited files in the clone. Run `git status` in that folder, then `git checkout -- .` (drops local edits) or delete the folder and Clone again. |
 | Port 5000 is already used | `run.bat --port 5050` |
+| Packed file has file names but no code | Click **view** next to the pack and check: each `FILE:` header should be followed by code and the result line should show many "lines of code". If the files in the clone folder are 0 KB, delete that clone folder and Clone again. If the file is fine but Copilot only sees names, the file is probably too large for one upload; tell the maintainer so splitting can be added. |
 | Two projects have a repo with the same name | Their packed files share the name prefix; the page warns about this. |
 
 ## Project structure (for reading the code)

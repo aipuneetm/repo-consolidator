@@ -73,6 +73,7 @@
       </td>
       <td>
         {% if s.last_pack %}{{ s.last_pack }}<br><span class="small">{{ s.last_pack_file }}</span>
+          <a class="small" href="{{ url_for('view_packed', name=s.last_pack_file) }}" target="_blank">view</a>
         {% else %}<span class="muted">Never</span>{% endif %}
       </td>
       <td>

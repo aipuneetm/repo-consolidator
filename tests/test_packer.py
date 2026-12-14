@@ -54,14 +54,15 @@ def test_pack_repo_output(tmp_path):
     result = packer.pack_repo(repo, "PAY/svc", "svc", settings_for(tmp_path), commit="abc123 (2026-12-01)", now=when)
     assert result.ok, result.message
     assert result.file_count == 5
+    assert result.line_count == 6
     assert result.skipped == [("svc/binary.json", "binary file")]
     out = tmp_path / "packed" / "svc-all-20261213-173005.txt"
     assert result.output_file == str(out)
     text = out.read_text(encoding="utf-8")
     assert "# PACKED REPOSITORY: PAY/svc" in text
     assert "Commit: abc123 (2026-12-01)" in text
-    assert "Files: 5" in text
-    assert "FILE: svc/src/main/java/com/acme/App.java\n" + "=" * 80 + "\nclass App {}\n" in text
+    assert "Files: 5   Lines: 6" in text
+    assert "FILE: svc/src/main/java/com/acme/App.java   (1 lines)\n" + "=" * 80 + "\nclass App {}\n" in text
     assert "END OF FILE: svc/src/main/java/com/acme/App.java" in text
     assert "class App {}\r" not in text  # line endings normalised
     assert "\ufeff" not in text  # BOM removed
@@ -69,10 +70,19 @@ def test_pack_repo_output(tmp_path):
     assert "should be skipped" not in text
     assert "<skipped/>" not in text
     assert "not in extension list" not in text
-    # table of contents lists every packed file
-    toc = text.split("TABLE OF CONTENTS\n")[1].split("\n\n")[0].splitlines()
-    assert toc == ["svc/README.md", "svc/notes.TXT", "svc/pom.xml",
-                   "svc/src/main/java/com/acme/App.java", "svc/src/main/resources/application.YML"]
+    # every file's CONTENT is in the pack, right after its own header
+    for path, content in [("svc/pom.xml", "<project/>"), ("svc/README.md", "# Readme"),
+                          ("svc/src/main/resources/application.YML", "server:\n  port: 8080")]:
+        block = text.split(f"FILE: {path}   (")[1].split(f"END OF FILE: {path}")[0]
+        assert content in block, path
+    # contents come first; the list of file names is at the very end
+    first_file = text.index("FILE: svc/")
+    file_list = text.index("# LIST OF PACKED FILES (5)")
+    assert first_file < 1000
+    assert file_list > text.rindex("END OF FILE:")
+    listed = text[file_list:].split(packer.BANNER + "\n")[1].splitlines()
+    assert listed == ["svc/README.md", "svc/notes.TXT", "svc/pom.xml",
+                      "svc/src/main/java/com/acme/App.java", "svc/src/main/resources/application.YML"]
 
 
 def test_pack_missing_folder(tmp_path):
@@ -106,3 +116,45 @@ def test_windows_long_path(monkeypatch):
     assert packer.windows_long_path(r"C:\repos\x") == "\\\\?\\C:\\repos\\x"
     assert packer.windows_long_path("\\\\?\\C:\\x") == "\\\\?\\C:\\x"
     assert packer.windows_long_path(r"\\server\share\x") == "\\\\?\\UNC\\server\\share\\x"
+
+
+def test_big_repo_contents_come_before_names(tmp_path):
+    """A repo with many files: code must start right after the short header."""
+    repo = tmp_path / "big"
+    for i in range(2000):
+        p = repo / "src" / f"pkg{i % 50}" / f"C{i}.java"
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_bytes(f"public class C{i} {{\n    int v = {i};\n}}\n".encode())
+    result = packer.pack_repo(repo, "PAY/big", "big", settings_for(tmp_path))
+    assert result.ok and result.file_count == 2000 and result.line_count == 6000
+    text = open(result.output_file, encoding="utf-8").read()
+    head = text[:2000]
+    assert "public class C" in head  # real code within the first 2 KB
+    assert text.count("public class C") == 2000
+    assert text.count("int v = ") == 2000
+
+
+def test_utf16_file_is_read_not_skipped(tmp_path):
+    repo = tmp_path / "svc"
+    repo.mkdir()
+    (repo / "schema.sql").write_bytes("CREATE TABLE t (id INT);\r\n".encode("utf-16"))
+    result = packer.pack_repo(repo, "PAY/svc", "svc", settings_for(tmp_path))
+    assert result.ok and not result.skipped
+    assert "CREATE TABLE t (id INT);\n" in open(result.output_file, encoding="utf-8").read()
+
+
+def test_all_empty_files_is_reported_as_failure(tmp_path):
+    repo = tmp_path / "svc"
+    (repo / "src").mkdir(parents=True)
+    (repo / "src" / "A.java").write_bytes(b"")
+    (repo / "pom.xml").write_bytes(b"")
+    result = packer.pack_repo(repo, "PAY/svc", "svc", settings_for(tmp_path))
+    assert not result.ok
+    assert "every file in the clone is empty" in result.message
+    assert "(this file is empty)" in open(result.output_file, encoding="utf-8").read()
+
+
+def test_count_lines():
+    assert packer.count_lines("") == 0
+    assert packer.count_lines("a") == 1
+    assert packer.count_lines("a\nb\n") == 2

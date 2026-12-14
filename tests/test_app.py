@@ -57,6 +57,15 @@ def test_full_flow(test_settings, fake_bitbucket):
     assert "FILE: payment-service/src/main/java/com/acme/New.java" in pay
     assert "skip me" not in pay
     assert "# PACKED REPOSITORY: PAY/payment-service" in pay
+    assert "class Pay {}" in pay and "class New {}" in pay and "<project/>" in pay
+
+    # the "view" link shows the packed file in the browser
+    pay_name = next(p for p in packed if p.name.startswith("payment-service")).name
+    assert f"/packed/{pay_name}" in page
+    view = c.get(f"/packed/{pay_name}")
+    assert view.status_code == 200 and "class New {}" in view.get_data(as_text=True)
+    assert c.get("/packed/../settings.json").status_code == 404
+    assert c.get("/packed/nope.txt").status_code == 404
 
 
 def test_settings_page_saves(test_settings, settings_file):

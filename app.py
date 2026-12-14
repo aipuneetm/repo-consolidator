@@ -22,7 +22,9 @@ import threading
 import webbrowser
 from datetime import datetime
 
-from flask import Flask, redirect, render_template, request, url_for
+from pathlib import Path
+
+from flask import Flask, abort, redirect, render_template, request, send_file, url_for
 
 from consolidator import git_ops, packer
 from consolidator.repo_list import parse_repo_list
@@ -163,6 +165,17 @@ def open_packed_folder():
     if hasattr(os, "startfile"):
         os.startfile(folder)  # noqa: only exists on Windows
     return redirect(url_for("index"))
+
+
+@app.route("/packed/<path:name>")
+def view_packed(name):
+    """Show a packed file in the browser, to check what will be uploaded."""
+    settings = load_settings()
+    folder = Path(settings["packed_folder"]).resolve()
+    path = (folder / name).resolve()
+    if path.parent != folder or not path.name.endswith(".txt") or not path.is_file():
+        abort(404)
+    return send_file(path, mimetype="text/plain; charset=utf-8")
 
 
 @app.route("/settings", methods=["GET", "POST"])
