@@ -51,12 +51,12 @@ def test_collect_files_filters_extensions_and_excluded_dirs(tmp_path):
 def test_pack_repo_output(tmp_path):
     repo = make_repo(tmp_path / "svc")
     when = datetime(2026, 12, 13, 17, 30, 5)
-    result = packer.pack_repo(repo, "PAY/svc", "svc", settings_for(tmp_path), commit="abc123 (2026-12-01)", now=when)
+    result = packer.pack_repo(repo, "PAY", "svc", settings_for(tmp_path), commit="abc123 (2026-12-01)", now=when)
     assert result.ok, result.message
     assert result.file_count == 5
     assert result.line_count == 6
     assert result.skipped == [("svc/binary.json", "binary file")]
-    out = tmp_path / "packed" / "svc-all-20261213-173005.txt"
+    out = tmp_path / "packed" / "PAY" / "svc-all-20261213-173005.txt"
     assert result.output_file == str(out)
     text = out.read_text(encoding="utf-8")
     assert "# PACKED REPOSITORY: PAY/svc" in text
@@ -86,7 +86,7 @@ def test_pack_repo_output(tmp_path):
 
 
 def test_pack_missing_folder(tmp_path):
-    result = packer.pack_repo(tmp_path / "nope", "PAY/nope", "nope", settings_for(tmp_path))
+    result = packer.pack_repo(tmp_path / "nope", "PAY", "nope", settings_for(tmp_path))
     assert not result.ok
 
 
@@ -125,7 +125,7 @@ def test_big_repo_contents_come_before_names(tmp_path):
         p = repo / "src" / f"pkg{i % 50}" / f"C{i}.java"
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_bytes(f"public class C{i} {{\n    int v = {i};\n}}\n".encode())
-    result = packer.pack_repo(repo, "PAY/big", "big", settings_for(tmp_path))
+    result = packer.pack_repo(repo, "PAY", "big", settings_for(tmp_path))
     assert result.ok and result.file_count == 2000 and result.line_count == 6000
     text = open(result.output_file, encoding="utf-8").read()
     head = text[:2000]
@@ -138,7 +138,7 @@ def test_utf16_file_is_read_not_skipped(tmp_path):
     repo = tmp_path / "svc"
     repo.mkdir()
     (repo / "schema.sql").write_bytes("CREATE TABLE t (id INT);\r\n".encode("utf-16"))
-    result = packer.pack_repo(repo, "PAY/svc", "svc", settings_for(tmp_path))
+    result = packer.pack_repo(repo, "PAY", "svc", settings_for(tmp_path))
     assert result.ok and not result.skipped
     assert "CREATE TABLE t (id INT);\n" in open(result.output_file, encoding="utf-8").read()
 
@@ -148,7 +148,7 @@ def test_all_empty_files_is_reported_as_failure(tmp_path):
     (repo / "src").mkdir(parents=True)
     (repo / "src" / "A.java").write_bytes(b"")
     (repo / "pom.xml").write_bytes(b"")
-    result = packer.pack_repo(repo, "PAY/svc", "svc", settings_for(tmp_path))
+    result = packer.pack_repo(repo, "PAY", "svc", settings_for(tmp_path))
     assert not result.ok
     assert "every file in the clone is empty" in result.message
     assert "(this file is empty)" in open(result.output_file, encoding="utf-8").read()
@@ -162,13 +162,13 @@ def test_count_lines():
 
 def test_repack_replaces_only_this_repos_old_packs(tmp_path):
     repo = make_repo(tmp_path / "svc")
-    packed = tmp_path / "packed"
-    packed.mkdir()
+    packed = tmp_path / "packed" / "PAY"
+    packed.mkdir(parents=True)
     others = ["svc-api-all-20261201-090000.txt", "my-svc-all-20261201-090000.txt",
               "svc-all-notes.txt", "svc-all-20261201-090000.txt.bak", "other.txt"]
     for name in others + ["svc-all-20261201-090000.txt", "svc-all-20261210-120000.txt"]:
         (packed / name).write_text("old")
-    result = packer.pack_repo(repo, "PAY/svc", "svc", settings_for(tmp_path),
+    result = packer.pack_repo(repo, "PAY", "svc", settings_for(tmp_path),
                               now=datetime(2026, 12, 14, 8, 0, 0))
     assert result.ok and "replaced 2 older pack(s)" in result.message
     assert sorted(p.name for p in packed.iterdir()) == sorted(others + ["svc-all-20261214-080000.txt"])
@@ -177,18 +177,31 @@ def test_repack_replaces_only_this_repos_old_packs(tmp_path):
 def test_repack_keeps_old_packs_when_setting_off(tmp_path):
     repo = make_repo(tmp_path / "svc")
     s = dict(settings_for(tmp_path), replace_old_packs=False)
-    packer.pack_repo(repo, "PAY/svc", "svc", s, now=datetime(2026, 12, 13, 8, 0, 0))
-    packer.pack_repo(repo, "PAY/svc", "svc", s, now=datetime(2026, 12, 14, 8, 0, 0))
-    assert len(packer.find_packs(tmp_path / "packed", "svc")) == 2
+    packer.pack_repo(repo, "PAY", "svc", s, now=datetime(2026, 12, 13, 8, 0, 0))
+    packer.pack_repo(repo, "PAY", "svc", s, now=datetime(2026, 12, 14, 8, 0, 0))
+    assert len(packer.find_packs(tmp_path / "packed" / "PAY", "svc")) == 2
 
 
 def test_failed_pack_keeps_old_pack(tmp_path):
-    packed = tmp_path / "packed"
-    packed.mkdir()
+    packed = tmp_path / "packed" / "PAY"
+    packed.mkdir(parents=True)
     (packed / "svc-all-20261201-090000.txt").write_text("good old pack")
     repo = tmp_path / "svc"
     repo.mkdir()
     (repo / "A.java").write_bytes(b"")  # empty clone -> pack reports failure
-    result = packer.pack_repo(repo, "PAY/svc", "svc", settings_for(tmp_path))
+    result = packer.pack_repo(repo, "PAY", "svc", settings_for(tmp_path))
     assert not result.ok
     assert (packed / "svc-all-20261201-090000.txt").read_text() == "good old pack"
+
+
+def test_packs_go_to_project_folder_and_never_replace_other_projects(tmp_path):
+    """Same repo name in two projects: each gets its own folder and its own pack."""
+    repo = make_repo(tmp_path / "svc")
+    s = settings_for(tmp_path)
+    a = packer.pack_repo(repo, "PAY", "svc", s, now=datetime(2026, 12, 14, 8, 0, 0))
+    b = packer.pack_repo(repo, "CORE", "svc", s, now=datetime(2026, 12, 14, 9, 0, 0))
+    assert a.output_file == str(tmp_path / "packed" / "PAY" / "svc-all-20261214-080000.txt")
+    assert b.output_file == str(tmp_path / "packed" / "CORE" / "svc-all-20261214-090000.txt")
+    assert "replaced" not in b.message
+    assert (tmp_path / "packed" / "PAY" / "svc-all-20261214-080000.txt").exists()
+    assert "# PACKED REPOSITORY: CORE/svc" in open(b.output_file, encoding="utf-8").read()

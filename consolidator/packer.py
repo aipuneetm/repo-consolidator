@@ -1,7 +1,8 @@
 """
 Packing: put all relevant source files of one repo into a single .txt file.
 
-Output file name:  <repo>-all-<YYYYMMDD-HHMMSS>.txt   (in the packed folder)
+Output file:  <packed_folder>/<PROJECT>/<repo>-all-<YYYYMMDD-HHMMSS>.txt
+(the same PROJECT sub-folder layout as the clone folder)
 
 Layout of the packed file (plain text, easy for an LLM to read):
 
@@ -216,15 +217,21 @@ def remove_old_packs(packed_folder, repo, keep_file):
     return removed, errors
 
 
-def pack_repo(repo_dir, repo_key, repo_name, settings, commit="", now=None):
-    """Pack one cloned repo into <packed_folder>/<repo>-all-<datetime>.txt."""
+def project_pack_folder(settings, project):
+    """Folder for the packed files of one project: <packed_folder>/<PROJECT>."""
+    return Path(settings["packed_folder"]) / project
+
+
+def pack_repo(repo_dir, project, repo_name, settings, commit="", now=None):
+    """Pack one cloned repo into <packed_folder>/<PROJECT>/<repo>-all-<datetime>.txt."""
     repo_dir = Path(repo_dir)
+    repo_key = f"{project}/{repo_name}"
     if not repo_dir.is_dir():
         return PackResult(False, f"Repo folder not found: {repo_dir}. Clone it first.")
 
     now = now or datetime.now()
     paths = collect_files(repo_dir, settings["extensions"], settings["excluded_dirs"])
-    out_dir = Path(settings["packed_folder"])
+    out_dir = project_pack_folder(settings, project)
     out_dir.mkdir(parents=True, exist_ok=True)
     out_file = out_dir / packed_file_name(repo_name, now)
 

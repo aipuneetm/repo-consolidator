@@ -14,13 +14,6 @@
       <ul>{% for line in errors %}<li><code>{{ line }}</code></li>{% endfor %}</ul>
     </div>
   {% endif %}
-  {% if duplicates %}
-    <div class="warn">
-      The same repo name is used in more than one project: {{ duplicates|join(", ") }}.
-      Their packed files have the same name prefix, so the newest pack of either one shows as "last packed",
-      and with "Replace old packed files" on, packing one replaces the other's pack.
-    </div>
-  {% endif %}
 </section>
 
 {% if results %}
@@ -51,7 +44,7 @@
     <form method="post" action="{{ url_for('action') }}"><input type="hidden" name="action" value="pack"><input type="hidden" name="target" value="all"><button class="primary">Pack all cloned</button></form>
     <form method="post" action="{{ url_for('open_packed_folder') }}"><button>Open packed folder</button></form>
   </div>
-  <p class="hint">Clones go to <code>{{ settings.clone_base_folder }}</code>. Packed files go to <code>{{ settings.packed_folder }}</code>. Branch: <code>{{ settings.branch }}</code>.</p>
+  <p class="hint">Clones go to <code>{{ settings.clone_base_folder }}</code>. Packed files go to <code>{{ settings.packed_folder }}</code>, in a sub-folder per project. Branch: <code>{{ settings.branch }}</code>.</p>
 
   <table>
     <tr><th>Repo</th><th>Local clone</th><th>Git</th><th>Last packed</th><th>Pack</th></tr>
@@ -74,7 +67,7 @@
       </td>
       <td>
         {% if s.last_pack %}{{ s.last_pack }}<br><span class="small">{{ s.last_pack_file }}</span>
-          <a class="small" href="{{ url_for('view_packed', name=s.last_pack_file) }}" target="_blank">view</a>
+          <a class="small" href="{{ url_for('view_packed', project=s.project, name=s.last_pack_file) }}" target="_blank">view</a>
         {% else %}<span class="muted">Never</span>{% endif %}
       </td>
       <td>

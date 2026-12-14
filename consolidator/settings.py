@@ -9,7 +9,8 @@ text editor (stop the app first).
 Setting keys (see DEFAULT_SETTINGS):
     clone_base_folder   Folder where repos are cloned. Each repo goes to
                         <clone_base_folder>/<project>/<repo>
-    packed_folder       Folder where packed .txt files are written.
+    packed_folder       Folder where packed .txt files are written, as
+                        <packed_folder>/<PROJECT>/<repo>-all-<datetime>.txt
     bitbucket_base_url  Base URL of the Bitbucket server,
                         e.g. https://bitbucket.mycompany.com
     clone_url_pattern   How the git clone URL is built. Placeholders:

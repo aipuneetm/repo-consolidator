@@ -16,7 +16,7 @@ from consolidator.settings import DEFAULT_SETTINGS  # noqa: E402
 def main(repo_dir, out_dir):
     repo_dir = Path(repo_dir)
     settings = dict(DEFAULT_SETTINGS, packed_folder=out_dir)
-    result = packer.pack_repo(repo_dir, f"TEST/{repo_dir.name}", repo_dir.name, settings)
+    result = packer.pack_repo(repo_dir, "TEST", repo_dir.name, settings)
     print(result.message)
     text = Path(result.output_file).read_text(encoding="utf-8")
     print("----- first 40 lines of the packed file -----")

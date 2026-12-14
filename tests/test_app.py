@@ -49,23 +49,28 @@ def test_full_flow(test_settings, fake_bitbucket):
     page = c.get("/").get_data(as_text=True)
     assert page.count("OK: Packed") == 2
     assert "Never" not in page
-    packed = sorted(Path(test_settings["packed_folder"]).iterdir())
-    names = [p.name for p in packed]
-    assert any(n.startswith("payment-service-all-") for n in names)
-    assert any(n.startswith("common-utils-all-") for n in names)
-    pay = next(p for p in packed if p.name.startswith("payment-service")).read_text(encoding="utf-8")
+    packed_root = Path(test_settings["packed_folder"])
+    # packs are in a sub-folder per project, like the clones
+    assert sorted(p.name for p in packed_root.iterdir()) == ["CORE", "PAY"]
+    pay_files = list((packed_root / "PAY").iterdir())
+    core_files = list((packed_root / "CORE").iterdir())
+    assert len(pay_files) == 1 and pay_files[0].name.startswith("payment-service-all-")
+    assert len(core_files) == 1 and core_files[0].name.startswith("common-utils-all-")
+    pay = pay_files[0].read_text(encoding="utf-8")
     assert "FILE: payment-service/src/main/java/com/acme/New.java" in pay
     assert "skip me" not in pay
     assert "# PACKED REPOSITORY: PAY/payment-service" in pay
     assert "class Pay {}" in pay and "class New {}" in pay and "<project/>" in pay
 
     # the "view" link shows the packed file in the browser
-    pay_name = next(p for p in packed if p.name.startswith("payment-service")).name
-    assert f"/packed/{pay_name}" in page
-    view = c.get(f"/packed/{pay_name}")
+    pay_name = pay_files[0].name
+    assert f"/packed/PAY/{pay_name}" in page
+    view = c.get(f"/packed/PAY/{pay_name}")
     assert view.status_code == 200 and "class New {}" in view.get_data(as_text=True)
+    assert c.get(f"/packed/CORE/{pay_name}").status_code == 404
+    assert c.get("/packed/PAY/nope.txt").status_code == 404
     assert c.get("/packed/../settings.json").status_code == 404
-    assert c.get("/packed/nope.txt").status_code == 404
+    assert c.get("/packed/PAY/..%2F..%2Fsettings.json").status_code == 404
 
     # packing again replaces the old pack: still exactly one file per repo
     import time
@@ -73,8 +78,9 @@ def test_full_flow(test_settings, fake_bitbucket):
     c.post("/action", data={"action": "pack", "target": "PAY/payment-service"})
     result = webapp.LAST_RESULTS[0]
     assert result["ok"] and "replaced 1 older pack(s)" in result["message"], result["message"]
-    names = sorted(p.name for p in Path(test_settings["packed_folder"]).iterdir())
-    assert len(names) == 2 and pay_name not in names
+    pay_files = [p.name for p in (packed_root / "PAY").iterdir()]
+    assert len(pay_files) == 1 and pay_files[0] != pay_name
+    assert len(list((packed_root / "CORE").iterdir())) == 1
 
 
 def test_settings_page_saves(test_settings, settings_file):
@@ -105,7 +111,15 @@ def test_settings_page_saves(test_settings, settings_file):
     assert s["extensions"] == settings_module.DEFAULT_SETTINGS["extensions"]
 
 
-def test_duplicate_repo_names_warning(test_settings):
+def test_same_repo_name_in_two_projects(test_settings, fake_bitbucket):
+    fake_bitbucket.create("PAY", "utils", {"A.java": "class PayUtil {}"})
+    fake_bitbucket.create("CORE", "utils", {"A.java": "class CoreUtil {}"})
     c = client()
     c.post("/repos", data={"repo_list": "PAY/utils\nCORE/utils"})
-    assert "same repo name is used in more than one project" in c.get("/").get_data(as_text=True)
+    c.post("/action", data={"action": "clone", "target": "all"})
+    c.post("/action", data={"action": "pack", "target": "all"})
+    assert all(r["ok"] for r in webapp.LAST_RESULTS), webapp.LAST_RESULTS
+    root = Path(test_settings["packed_folder"])
+    (pay,), (core,) = list((root / "PAY").iterdir()), list((root / "CORE").iterdir())
+    assert "class PayUtil {}" in pay.read_text(encoding="utf-8")
+    assert "class CoreUtil {}" in core.read_text(encoding="utf-8")

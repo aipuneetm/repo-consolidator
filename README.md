@@ -7,7 +7,7 @@ for investigation.
 
 ```
 PAY/payment-service   ──clone/update──►  C:\Users\you\RepoConsolidator\clones\PAY\payment-service
-                      ──pack──────────►  C:\Users\you\RepoConsolidator\packed\payment-service-all-20261213-173005.txt
+                      ──pack──────────►  C:\Users\you\RepoConsolidator\packed\PAY\payment-service-all-20261213-173005.txt
 ```
 
 ## Investigation workflow
@@ -73,7 +73,7 @@ Edit on the **Settings** page. They are stored in `settings.json` next to `app.p
 | Setting | Default | Meaning |
 |---------|---------|---------|
 | Clone base folder | `%USERPROFILE%\RepoConsolidator\clones` | Each repo is cloned to `<folder>\<PROJECT>\<repo>`. Keep it short, for example `C:\repos`, to avoid long-path problems. |
-| Packed files folder | `%USERPROFILE%\RepoConsolidator\packed` | Where the `.txt` files are written. |
+| Packed files folder | `%USERPROFILE%\RepoConsolidator\packed` | Each pack is written to `<folder>\<PROJECT>\<repo>-all-<datetime>.txt`, the same project sub-folders as the clone folder. |
 | Bitbucket base URL | `https://bitbucket.mycompany.com` | Your Bitbucket server address. **Change this.** |
 | Clone URL pattern | `{base_url}/scm/{project_lower}/{repo}.git` | How the clone URL is built. Open any repo in Bitbucket, click **Clone**, copy the HTTPS URL and compare. Placeholders: `{base_url}`, `{project}`, `{project_lower}`, `{repo}`. For SSH use for example `ssh://git@bitbucket.mycompany.com:7999/{project_lower}/{repo}.git`. |
 | Branch | `master` | Branch that is cloned and updated. |
@@ -95,7 +95,7 @@ Blank lines and lines starting with `#` are ignored. Lines that cannot be unders
 * **Update**: `git checkout master` then `git pull --ff-only origin master` in the existing clone.
   `--ff-only` means local edits are never overwritten; if you changed files in the clone, Update stops and shows git's message.
 * **Pack**: walks the clone, takes the files with the listed extensions, skips the listed folders and binary files, and writes
-  `<repo>-all-<YYYYMMDD-HHMMSS>.txt`. Each run creates a new file and then deletes that repo's older packs
+  `<packed folder>\<PROJECT>\<repo>-all-<YYYYMMDD-HHMMSS>.txt`. Each run creates a new file and then deletes that repo's older packs
   (setting **Replace old packed files**, on by default). The page shows the date of the newest pack.
 
 The git commands run with your normal git setup, so they use your Bitbucket single sign-on
@@ -150,7 +150,6 @@ payment-service/src/main/java/com/acme/pay/PaymentService.java
 | Update fails with "would be overwritten" or "Not possible to fast-forward" | Someone edited files in the clone. Run `git status` in that folder, then `git checkout -- .` (drops local edits) or delete the folder and Clone again. |
 | Port 5000 is already used | `run.bat --port 5050` |
 | Packed file has file names but no code | Click **view** next to the pack and check: each `FILE:` header should be followed by code and the result line should show many "lines of code". If the files in the clone folder are 0 KB, delete that clone folder and Clone again. If the file is fine but Copilot only sees names, the file is probably too large for one upload; tell the maintainer so splitting can be added. |
-| Two projects have a repo with the same name | Their packed files share the name prefix; the page warns about this. |
 
 ## Project structure (for reading the code)
 

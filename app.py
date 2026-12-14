@@ -48,7 +48,7 @@ def repo_status(settings, ref):
     """Everything the home page shows for one repo."""
     path = git_ops.local_repo_path(settings, ref)
     cloned = git_ops.is_cloned(path)
-    latest = packer.find_latest_pack(settings["packed_folder"], ref.repo)
+    latest = packer.find_latest_pack(packer.project_pack_folder(settings, ref.project), ref.repo)
     return {
         "key": ref.key,
         "project": ref.project,
@@ -76,7 +76,7 @@ def run_action(settings, action, ref):
     if action == "pack":
         path = git_ops.local_repo_path(settings, ref)
         commit = git_ops.current_commit(path) if git_ops.is_cloned(path) else ""
-        r = packer.pack_repo(path, ref.key, ref.repo, settings, commit=commit)
+        r = packer.pack_repo(path, ref.project, ref.repo, settings, commit=commit)
         output = r.output_file
         if r.skipped:
             output += "\nSkipped files:\n" + "\n".join(f"  {p}  ({why})" for p, why in r.skipped)
@@ -89,24 +89,14 @@ def index():
     settings = load_settings()
     repos, errors = parse_repo_list(settings["last_repo_list"])
     statuses = [repo_status(settings, ref) for ref in repos]
-    duplicates = _duplicate_repo_names(repos)
     return render_template(
         "index.html",
         settings=settings,
         repo_text=settings["last_repo_list"],
         statuses=statuses,
         errors=errors,
-        duplicates=duplicates,
         results=LAST_RESULTS,
     )
-
-
-def _duplicate_repo_names(repos):
-    """Repo names used in more than one project (their packed files would share a name)."""
-    seen, dupes = set(), set()
-    for ref in repos:
-        (dupes if ref.repo in seen else seen).add(ref.repo)
-    return sorted(dupes)
 
 
 @app.route("/repos", methods=["POST"])
@@ -167,13 +157,14 @@ def open_packed_folder():
     return redirect(url_for("index"))
 
 
-@app.route("/packed/<path:name>")
-def view_packed(name):
-    """Show a packed file in the browser, to check what will be uploaded."""
+@app.route("/packed/<project>/<name>")
+def view_packed(project, name):
+    """Show a packed file (<packed_folder>/<PROJECT>/<name>) in the browser."""
     settings = load_settings()
     folder = Path(settings["packed_folder"]).resolve()
-    path = (folder / name).resolve()
-    if path.parent != folder or not path.name.endswith(".txt") or not path.is_file():
+    path = (folder / project / name).resolve()
+    # Only files directly inside a project folder of the packed folder.
+    if path.parent.parent != folder or not path.name.endswith(".txt") or not path.is_file():
         abort(404)
     # Read the whole file and close it straight away (instead of streaming it),
     # so Windows never sees it as "in use" when a later pack replaces it.
