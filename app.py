@@ -24,7 +24,7 @@ from datetime import datetime
 
 from pathlib import Path
 
-from flask import Flask, abort, redirect, render_template, request, send_file, url_for
+from flask import Flask, Response, abort, redirect, render_template, request, url_for
 
 from consolidator import git_ops, packer
 from consolidator.repo_list import parse_repo_list
@@ -175,7 +175,9 @@ def view_packed(name):
     path = (folder / name).resolve()
     if path.parent != folder or not path.name.endswith(".txt") or not path.is_file():
         abort(404)
-    return send_file(path, mimetype="text/plain; charset=utf-8")
+    # Read the whole file and close it straight away (instead of streaming it),
+    # so Windows never sees it as "in use" when a later pack replaces it.
+    return Response(path.read_bytes(), mimetype="text/plain; charset=utf-8")
 
 
 @app.route("/settings", methods=["GET", "POST"])

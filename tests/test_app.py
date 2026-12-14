@@ -71,7 +71,8 @@ def test_full_flow(test_settings, fake_bitbucket):
     import time
     time.sleep(1.1)  # packed file names have one-second resolution
     c.post("/action", data={"action": "pack", "target": "PAY/payment-service"})
-    assert "replaced 1 older pack(s)" in c.get("/").get_data(as_text=True)
+    result = webapp.LAST_RESULTS[0]
+    assert result["ok"] and "replaced 1 older pack(s)" in result["message"], result["message"]
     names = sorted(p.name for p in Path(test_settings["packed_folder"]).iterdir())
     assert len(names) == 2 and pay_name not in names
 
