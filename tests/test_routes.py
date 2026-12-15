@@ -27,7 +27,7 @@ FILES = {
     "integration/shipping.camel.xml": "<!-- loaded by camel jbang -->\n",
     # in a route/routes folder: always included, even without a marker
     "src/main/java/com/acme/route/OrderMapper.java": "public class OrderMapper { }\n",
-    "src/main/resources/Routes/endpoints.properties": "orders.in=jms:queue:orders\n",
+    "config/Routes/endpoints.properties": "orders.in=jms:queue:orders\n",  # own folder: Windows ignores case
     "src/main/resources/routes/route.cfg": "timeout=30\n",
     "src/test/resources/routes/test-route.xml": "<!-- test, skipped -->\n",  # test folder wins
     "src/main/resources/myroutes/other.xml": "<config/>\n",  # not a route folder name
@@ -61,6 +61,7 @@ def settings_for(tmp_path, **extra):
 
 
 EXPECTED = [
+    "svc/config/Routes/endpoints.properties",
     "svc/integration/shipping.camel.xml",
     "svc/src/main/java/com/acme/AuditFlow.java",
     "svc/src/main/java/com/acme/BillingRoutes.java",
@@ -69,7 +70,6 @@ EXPECTED = [
     "svc/src/main/java/com/acme/route/OrderMapper.java",
     "svc/src/main/resources/META-INF/spring/camel-context.xml",
     "svc/src/main/resources/OSGI-INF/blueprint/bp.xml",
-    "svc/src/main/resources/Routes/endpoints.properties",
     "svc/src/main/resources/camel/payments.yml",
     "svc/src/main/resources/camel/routes.yaml",
     "svc/src/main/resources/routes/orders.xml",
@@ -167,7 +167,7 @@ def test_route_folders_setting(tmp_path):
     r = routes.pack_routes(repo, "PAY", "svc", settings_for(tmp_path, route_folders=["myroutes"]))
     files = listed_files(Path(r.output_file).read_text(encoding="utf-8"))
     assert "svc/src/main/resources/myroutes/other.xml" in files
-    assert "svc/src/main/resources/Routes/endpoints.properties" not in files
+    assert "svc/config/Routes/endpoints.properties" not in files
     assert "svc/src/main/java/com/acme/route/OrderMapper.java" not in files
     assert "svc/src/main/resources/routes/orders.xml" in files  # still found by its <routes marker
 
