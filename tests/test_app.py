@@ -123,12 +123,13 @@ def test_settings_page_saves(test_settings, settings_file):
 
     c.post("/settings", data={"replace_old_packs": "1", "extensions": ".java", "excluded_dirs": "",
                               "route_skip_tests": "1", "route_markers": "@A, with comma\n@B",
-                              "route_file_patterns": "*.wsdl, *Api.java", "route_extensions": "JAVA\nxml"})
+                              "route_file_patterns": "*.wsdl, *Api.java", "route_extensions": "JAVA\nxml", "route_folders": "route\ncamel-routes"})
     s = settings_module.load_settings()
     assert s["replace_old_packs"] is True and s["route_skip_tests"] is True
     assert s["route_markers"] == ["@A, with comma", "@B"]
     assert s["route_file_patterns"] == ["*.wsdl", "*Api.java"]
     assert s["route_extensions"] == [".java", ".xml"]
+    assert s["route_folders"] == ["route", "camel-routes"]
 
     c.post("/settings", data={"reset": "1"})
     s = settings_module.load_settings()

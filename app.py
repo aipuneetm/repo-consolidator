@@ -205,6 +205,7 @@ def settings_page():
             settings["route_markers"] = parse_list(request.form.get("route_markers", ""), split_commas=False)
             settings["route_file_patterns"] = parse_list(request.form.get("route_file_patterns", ""))
             settings["route_skip_tests"] = request.form.get("route_skip_tests") == "1"
+            settings["route_folders"] = parse_list(request.form.get("route_folders", ""))
             settings["route_extensions"] = normalize_extensions(parse_list(request.form.get("route_extensions", "")))
             try:
                 settings["git_timeout_seconds"] = max(30, int(request.form.get("git_timeout_seconds", "900")))

@@ -38,7 +38,7 @@
 {% if statuses %}
 <section>
   <h2>2. Clone or update, then 3. Pack</h2>
-  <p class="hint"><b>Pack</b> writes the whole repo to &lt;repo&gt;-all-&lt;datetime&gt;.txt. <b>Pack routes</b> writes only the Apache Camel route files (Java, XML and YAML DSL) to a separate &lt;repo&gt;-routes-&lt;datetime&gt;.txt.</p>
+  <p class="hint"><b>Pack</b> writes the whole repo to &lt;repo&gt;-all-&lt;datetime&gt;.txt. <b>Pack routes</b> writes only the Apache Camel route files (files in route/routes folders, plus Java, XML and YAML route definitions elsewhere) to a separate &lt;repo&gt;-routes-&lt;datetime&gt;.txt.</p>
   <div class="bulk">
     <form method="post" action="{{ url_for('action') }}"><input type="hidden" name="action" value="clone"><input type="hidden" name="target" value="all"><button>Clone all missing</button></form>
     <form method="post" action="{{ url_for('action') }}"><input type="hidden" name="action" value="update"><input type="hidden" name="target" value="all"><button>Update all cloned</button></form>

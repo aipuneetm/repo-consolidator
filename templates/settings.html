@@ -37,8 +37,12 @@
       <span class="hint">When a repo is packed again, delete its older &lt;repo&gt;-all-*.txt files so only the newest stays. Only that repo's files are deleted, and only after the new pack succeeded.</span>
     </label>
     <h3>Routes pack</h3>
-    <p class="hint">"Pack routes" looks at files of the types below (outside skipped folders) and picks a file when its name matches a file name pattern, or its content contains a route file marker. The defaults find Apache Camel routes; add your own markers (for example a company base class name) if some routes are missed.</p>
-    <label>File types searched for routes (one per line)
+    <p class="hint">"Pack routes" takes every file in a route folder. It also looks at files of the types below (outside skipped folders) and picks a file when its name matches a file name pattern, or its content contains a route file marker. The defaults find Apache Camel routes; add your own markers (for example a company base class name) if some routes are missed.</p>
+    <label>Route folders (one per line)
+      <textarea name="route_folders" rows="3">{{ settings.route_folders|join("\n") }}</textarea>
+      <span class="hint">Every file the full pack would take that sits inside a folder with one of these names (anywhere in the repo, any case) goes into the routes pack.</span>
+    </label>
+    <label>File types searched for route markers (one per line)
       <textarea name="route_extensions" rows="4">{{ settings.route_extensions|join("\n") }}</textarea>
     </label>    <label>Route file markers (one per line, exact text, case-sensitive)
       <textarea name="route_markers" rows="10">{{ settings.route_markers|join("\n") }}</textarea>

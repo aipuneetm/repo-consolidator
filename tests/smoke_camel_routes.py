@@ -36,7 +36,7 @@ def main(repo_dir, out_dir):
     assert len(blocks) == result.file_count > 50, "expected many Camel route files"
     assert result.file_count < full.file_count / 2, "routes pack should be much smaller than the full pack"
     for path, reason, content in blocks:
-        assert path.endswith((".java", ".xml", ".yaml", ".yml")), path
+        assert path.endswith((".java", ".xml", ".yaml", ".yml")) or reason.startswith("in folder "), path
         assert "/src/test/" not in path, path
     # Nearly all Java files picked should define routes in configure(); a few
     # route-related helpers (route configurations, classes that add routes) are fine.

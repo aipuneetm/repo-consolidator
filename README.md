@@ -84,7 +84,8 @@ Edit on the **Settings** page. They are stored in `settings.json` next to `app.p
 | Replace old packed files | on | After a successful pack, that repo's older `<repo>-all-*.txt` files are deleted so only the newest stays. Other repos' files are never touched. Untick to keep every pack. |
 | Route file markers | see [Routes pack](#routes-pack) | Text that marks a file as a Camel route file. |
 | Route file name patterns | `*.camel.xml *.camel.yaml *.camel.yml` | File names that are always route files. |
-| File types searched for routes | `.java .xml .yaml .yml` | Docs such as README/.adoc are left out of the routes pack. |
+| Route folders | `route routes` | Every packed file inside a folder with one of these names goes into the routes pack. |
+| File types searched for route markers | `.java .xml .yaml .yml` | Docs such as README/.adoc are left out of the routes pack. |
 | Leave out test code | on | Routes pack skips files under folders named `test` or `tests`. |
 | Git timeout | 900 seconds | Longest time one git command may run. |
 
@@ -115,8 +116,11 @@ In a large repo the Camel routes are hard for an AI to find among thousands of f
 `<packed folder>\<PROJECT>\<repo>-routes-<YYYYMMDD-HHMMSS>.txt`.
 The normal Pack and its `-all-` file are not changed. Upload the routes file to Copilot as an extra file.
 
-A file goes into the routes pack when its type is in **File types searched for routes**, it is not in a
-skipped folder or test folder, and its name matches a **Route file name pattern** or its content contains
+Files in skipped folders and test folders are never included. Then a file goes into the routes pack when:
+
+* it is inside a folder named `route` or `routes` (anywhere in the repo, any case; setting **Route folders**)
+  and its type is one the full pack takes; `matched: in folder routes/`, **or**
+* its type is in **File types searched for route markers** and its name matches a **Route file name pattern** or its content contains
 one of the **Route file markers**. Default markers (plain text, case-sensitive):
 
 | Camel DSL | Markers |

@@ -27,6 +27,8 @@ Setting keys (see DEFAULT_SETTINGS):
     route_file_patterns Routes pack: file names that are always route files
                         (e.g. "*.camel.yaml").
     route_skip_tests    Routes pack: leave out files under 'test'/'tests' folders.
+    route_folders       Routes pack: folder names (default route, routes); every
+                        packed file inside such a folder goes into the routes pack.
     route_extensions    Routes pack: file types searched for routes
                         (default .java .xml .yaml .yml; docs are left out).
     last_repo_list      The repo list last pasted on the home page (kept so
@@ -37,7 +39,12 @@ import json
 import os
 from pathlib import Path
 
-from consolidator.routes import DEFAULT_ROUTE_EXTENSIONS, DEFAULT_ROUTE_FILE_PATTERNS, DEFAULT_ROUTE_MARKERS
+from consolidator.routes import (
+    DEFAULT_ROUTE_EXTENSIONS,
+    DEFAULT_ROUTE_FILE_PATTERNS,
+    DEFAULT_ROUTE_FOLDERS,
+    DEFAULT_ROUTE_MARKERS,
+)
 
 # Folder that contains app.py (one level above this package).
 APP_DIR = Path(__file__).resolve().parent.parent
@@ -72,11 +79,12 @@ DEFAULT_SETTINGS = {
     "route_file_patterns": list(DEFAULT_ROUTE_FILE_PATTERNS),
     "route_skip_tests": True,
     "route_extensions": list(DEFAULT_ROUTE_EXTENSIONS),
+    "route_folders": list(DEFAULT_ROUTE_FOLDERS),
     "last_repo_list": "",
 }
 
 # Keys whose value is a list of strings (edited as one item per line / comma).
-LIST_KEYS = ("extensions", "excluded_dirs", "route_markers", "route_file_patterns", "route_extensions")
+LIST_KEYS = ("extensions", "excluded_dirs", "route_markers", "route_file_patterns", "route_extensions", "route_folders")
 
 
 def load_settings(path=None):

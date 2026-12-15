@@ -9,7 +9,15 @@ pack.
 Output file:  <packed_folder>/<PROJECT>/<repo>-routes-<YYYYMMDD-HHMMSS>.txt
 The full pack (<repo>-all-...) is not changed by this module.
 
-A file is a "route file" when ALL of these are true:
+A file is a "route file" when it is not in a skipped folder (same
+settings["excluded_dirs"] as the full pack), not test code (see below), and
+
+  EITHER it is inside a folder named in settings["route_folders"] (default
+  'route' and 'routes', anywhere on the path, any case) and its extension is
+  one the full pack uses (settings["extensions"]); in our repos the routes
+  usually live in such folders,
+
+  OR ALL of these are true:
     * its extension is in settings["route_extensions"] (default .java .xml
       .yaml .yml, so README/.adoc docs that mention routes are left out) and it
       is not in a skipped folder (same settings["excluded_dirs"] as the full pack)
@@ -73,7 +81,19 @@ DEFAULT_ROUTE_FILE_PATTERNS = [
     "*.camel.yml",
 ]
 
+# Every packed file inside a folder with one of these names is a route file.
+DEFAULT_ROUTE_FOLDERS = ["route", "routes"]
+
 TEST_FOLDERS = {"test", "tests"}
+
+
+def route_folder_of(rel_path, route_folders):
+    """The route folder a file is in, e.g. 'routes' for 'src/main/resources/routes/a.xml', or ''."""
+    wanted = {f.lower() for f in route_folders}
+    for part in rel_path.split("/")[:-1]:
+        if part.lower() in wanted:
+            return part
+    return ""
 
 
 def is_test_path(rel_path):
@@ -126,11 +146,19 @@ def pack_routes(repo_dir, project, repo_name, settings, commit="", now=None):
     name_patterns = settings.get("route_file_patterns", DEFAULT_ROUTE_FILE_PATTERNS)
     skip_tests = settings.get("route_skip_tests", True)
     extensions = settings.get("route_extensions", DEFAULT_ROUTE_EXTENSIONS)
+    route_folders = settings.get("route_folders", DEFAULT_ROUTE_FOLDERS)
+    folder_extensions = settings["extensions"]  # everything the full pack takes
 
     blocks, packed_paths, skipped = [], [], []
     total_lines = 0
-    for rel in packer.collect_files(repo_dir, extensions, settings["excluded_dirs"]):
+    all_extensions = list(dict.fromkeys([*extensions, *folder_extensions]))
+    for rel in packer.collect_files(repo_dir, all_extensions, settings["excluded_dirs"]):
         if skip_tests and is_test_path(rel):
+            continue
+        ext = ("." + rel.rsplit(".", 1)[-1].lower()) if "." in rel.rsplit("/", 1)[-1] else ""
+        folder = route_folder_of(rel, route_folders)
+        in_route_folder = bool(folder) and ext in {e.lower() for e in folder_extensions}
+        if not in_route_folder and ext not in {e.lower() for e in extensions}:
             continue
         display_path = f"{repo_name}/{rel}"
         try:
@@ -140,7 +168,10 @@ def pack_routes(repo_dir, project, repo_name, settings, commit="", now=None):
             continue
         if content is None:
             continue  # binary
-        reason = route_match_reason(rel, content, markers, name_patterns)
+        if in_route_folder:
+            reason = f"in folder {folder}/"
+        else:
+            reason = route_match_reason(rel, content, markers, name_patterns)
         if not reason:
             continue
         total_lines += packer.count_lines(content)
