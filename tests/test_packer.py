@@ -17,7 +17,10 @@ def make_repo(root):
         "Build/out.xml": "<skipped/>",  # excluded dir, different case
         "lib/data.bin": b"\x00\x01",
         "binary.json": b"{\x00}",  # right extension but binary
-        "script.py": "print('not in extension list')",
+        "script.rb": "print('not in extension list')",
+        "web/app.TSX": "export const App = () => null;",
+        "web/.env": "API_URL=http://localhost",
+        "legacy/PAYROLL.cbl": "IDENTIFICATION DIVISION.",
     }
     for rel, content in files.items():
         p = root / rel
@@ -41,10 +44,13 @@ def test_collect_files_filters_extensions_and_excluded_dirs(tmp_path):
     assert files == [
         "README.md",
         "binary.json",
+        "legacy/PAYROLL.cbl",
         "notes.TXT",
         "pom.xml",
         "src/main/java/com/acme/App.java",
         "src/main/resources/application.YML",
+        "web/.env",
+        "web/app.TSX",
     ]
 
 
@@ -53,15 +59,15 @@ def test_pack_repo_output(tmp_path):
     when = datetime(2026, 12, 13, 17, 30, 5)
     result = packer.pack_repo(repo, "PAY", "svc", settings_for(tmp_path), commit="abc123 (2026-12-01)", now=when)
     assert result.ok, result.message
-    assert result.file_count == 5
-    assert result.line_count == 6
+    assert result.file_count == 8
+    assert result.line_count == 9
     assert result.skipped == [("svc/binary.json", "binary file")]
     out = tmp_path / "packed" / "PAY" / "svc-all-20261213-173005.txt"
     assert result.output_file == str(out)
     text = out.read_text(encoding="utf-8")
     assert "# PACKED REPOSITORY: PAY/svc" in text
     assert "Commit: abc123 (2026-12-01)" in text
-    assert "Files: 5   Lines: 6" in text
+    assert "Files: 8   Lines: 9" in text
     assert "FILE: svc/src/main/java/com/acme/App.java   (1 lines)\n" + "=" * 80 + "\nclass App {}\n" in text
     assert "END OF FILE: svc/src/main/java/com/acme/App.java" in text
     assert "class App {}\r" not in text  # line endings normalised
@@ -77,12 +83,13 @@ def test_pack_repo_output(tmp_path):
         assert content in block, path
     # contents come first; the list of file names is at the very end
     first_file = text.index("FILE: svc/")
-    file_list = text.index("# LIST OF PACKED FILES (5)")
+    file_list = text.index("# LIST OF PACKED FILES (8)")
     assert first_file < 1000
     assert file_list > text.rindex("END OF FILE:")
     listed = text[file_list:].split(packer.BANNER + "\n")[1].splitlines()
-    assert listed == ["svc/README.md", "svc/notes.TXT", "svc/pom.xml",
-                      "svc/src/main/java/com/acme/App.java", "svc/src/main/resources/application.YML"]
+    assert "API_URL=http://localhost" in text and "IDENTIFICATION DIVISION." in text
+    assert listed == ["svc/README.md", "svc/legacy/PAYROLL.cbl", "svc/notes.TXT", "svc/pom.xml",
+                      "svc/src/main/java/com/acme/App.java", "svc/src/main/resources/application.YML", "svc/web/.env", "svc/web/app.TSX"]
 
 
 def test_pack_missing_folder(tmp_path):
@@ -205,3 +212,17 @@ def test_packs_go_to_project_folder_and_never_replace_other_projects(tmp_path):
     assert "replaced" not in b.message
     assert (tmp_path / "packed" / "PAY" / "svc-all-20261214-080000.txt").exists()
     assert "# PACKED REPOSITORY: CORE/svc" in open(b.output_file, encoding="utf-8").read()
+
+
+def test_default_extensions_list():
+    """The prefilled list for the normal pack (as asked for, in this order)."""
+    wanted = ("java xml yml yaml properties json md txt adoc vm conf cfg sql xsd wsdl gradle kts "
+              "jsp py js ts sg groovy ini env csv kt ftl jrxml tsx cbl rpg").split()
+    assert DEFAULT_SETTINGS["extensions"] == ["." + w for w in wanted]
+
+
+def test_file_extension():
+    assert packer.file_extension("App.JAVA") == ".java"
+    assert packer.file_extension(".env") == ".env"
+    assert packer.file_extension(".env.local") == ".local"
+    assert packer.file_extension("Makefile") == ""

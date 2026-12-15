@@ -177,3 +177,16 @@ def test_route_folder_of():
     assert routes.route_folder_of("com/acme/ROUTE/A.java", ["route"]) == "ROUTE"
     assert routes.route_folder_of("routes.xml", ["routes"]) == ""  # a file name, not a folder
     assert routes.route_folder_of("src/myroutes/a.xml", ["routes"]) == ""
+
+
+def test_routes_pack_ignores_normal_pack_extensions(tmp_path):
+    """Types only in the normal pack's list (e.g. .js, .py) never go into the routes pack, even in routes/."""
+    repo = tmp_path / "svc"
+    (repo / "routes").mkdir(parents=True)
+    (repo / "routes" / "a.xml").write_bytes(b"<x/>")
+    (repo / "routes" / "helper.js").write_bytes(b"from('x')")
+    (repo / "routes" / "tool.py").write_bytes(b"x = 1")
+    s = settings_for(tmp_path)
+    assert ".js" in s["extensions"] and ".js" not in s["route_extensions"]
+    r = routes.pack_routes(repo, "PAY", "svc", s)
+    assert listed_files(Path(r.output_file).read_text(encoding="utf-8")) == ["svc/routes/a.xml"]

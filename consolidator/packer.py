@@ -79,6 +79,18 @@ def windows_long_path(path):
     return path
 
 
+def file_extension(name):
+    """Lower-case extension of a file name, with the dot: 'App.JAVA' -> '.java'.
+
+    A file whose whole name is an extension, such as '.env', counts as that
+    extension ('.env'), so it can be packed by listing '.env'.
+    """
+    ext = os.path.splitext(name)[1]
+    if not ext and name.startswith(".") and name.count(".") == 1:
+        ext = name
+    return ext.lower()
+
+
 def collect_files(repo_dir, extensions, excluded_dirs):
     """Return the relative paths (with '/') of all files to pack, sorted."""
     repo_dir = Path(repo_dir)
@@ -90,7 +102,7 @@ def collect_files(repo_dir, extensions, excluded_dirs):
         dirs[:] = sorted(d for d in dirs if d.lower() not in excluded)
         rel_root = os.path.relpath(root, windows_long_path(repo_dir))
         for name in sorted(files):
-            if os.path.splitext(name)[1].lower() in extensions:
+            if file_extension(name) in extensions:
                 rel = name if rel_root == "." else os.path.join(rel_root, name)
                 found.append(rel.replace("\\", "/"))
     return sorted(found)

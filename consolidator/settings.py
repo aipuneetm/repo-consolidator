@@ -28,9 +28,9 @@ Setting keys (see DEFAULT_SETTINGS):
                         (e.g. "*.camel.yaml").
     route_skip_tests    Routes pack: leave out files under 'test'/'tests' folders.
     route_folders       Routes pack: folder names (default route, routes); every
-                        packed file inside such a folder goes into the routes pack.
-    route_extensions    Routes pack: file types searched for routes
-                        (default .java .xml .yaml .yml; docs are left out).
+                        file of a routes-pack type inside such a folder is taken.
+    route_extensions    Routes pack: its own list of file types (separate from
+                        "extensions", which is for the full pack only).
     last_repo_list      The repo list last pasted on the home page (kept so
                         the page shows it again after a restart).
 """
@@ -66,7 +66,9 @@ DEFAULT_SETTINGS = {
     "extensions": [
         ".java", ".xml", ".yml", ".yaml", ".properties", ".json", ".md",
         ".txt", ".adoc", ".vm", ".conf", ".cfg", ".sql", ".xsd", ".wsdl",
-        ".gradle", ".kts",
+        ".gradle", ".kts", ".jsp", ".py", ".js", ".ts", ".sg", ".groovy",
+        ".ini", ".env", ".csv", ".kt", ".ftl", ".jrxml", ".tsx", ".cbl",
+        ".rpg",
     ],
     "excluded_dirs": [
         ".git", ".svn", ".hg", ".idea", ".vscode", ".settings", ".gradle",

@@ -79,13 +79,13 @@ Edit on the **Settings** page. They are stored in `settings.json` next to `app.p
 | Bitbucket base URL | `https://bitbucket.mycompany.com` | Your Bitbucket server address. **Change this.** |
 | Clone URL pattern | `{base_url}/scm/{project_lower}/{repo}.git` | How the clone URL is built. Open any repo in Bitbucket, click **Clone**, copy the HTTPS URL and compare. Placeholders: `{base_url}`, `{project}`, `{project_lower}`, `{repo}`. For SSH use for example `ssh://git@bitbucket.mycompany.com:7999/{project_lower}/{repo}.git`. |
 | Branch | `master` | Branch that is cloned and updated. |
-| File extensions to pack | `.java .xml .yml .yaml .properties .json .md .txt .adoc .vm .conf .cfg .sql .xsd .wsdl .gradle .kts` | Only these files go into the packed file (case-insensitive). |
+| File extensions to pack (normal pack) | `.java .xml .yml .yaml .properties .json .md .txt .adoc .vm .conf .cfg .sql .xsd .wsdl .gradle .kts .jsp .py .js .ts .sg .groovy .ini .env .csv .kt .ftl .jrxml .tsx .cbl .rpg` | Only these files go into the packed file (case-insensitive). A file named just `.env` counts as `.env`. **Note:** `.env` and some `.properties`/`.ini` files can hold passwords or keys; check before uploading a pack. |
 | Folders to skip | `.git .svn .hg .idea .vscode .settings .gradle .mvn target build out bin dist node_modules __pycache__ .venv venv` | Build output, IDE and dependency folders. Matched by name anywhere in the repo, case-insensitive. Remove a name here if real source code lives in such a folder. |
 | Replace old packed files | on | After a successful pack, that repo's older `<repo>-all-*.txt` files are deleted so only the newest stays. Other repos' files are never touched. Untick to keep every pack. |
 | Route file markers | see [Routes pack](#routes-pack) | Text that marks a file as a Camel route file. |
 | Route file name patterns | `*.camel.xml *.camel.yaml *.camel.yml` | File names that are always route files. |
-| Route folders | `route routes` | Every packed file inside a folder with one of these names goes into the routes pack. |
-| File types searched for route markers | `.java .xml .yaml .yml` | Docs such as README/.adoc are left out of the routes pack. |
+| Route folders | `route routes` | Every routes-pack file type inside a folder with one of these names goes into the routes pack. |
+| File types for the routes pack | `.java .xml .yaml .yml .properties .json .vm .conf .cfg .sql .xsd .wsdl .gradle .kts` | The routes pack's own list, separate from the normal pack's extensions. Docs such as README/.adoc are left out. |
 | Leave out test code | on | Routes pack skips files under folders named `test` or `tests`. |
 | Git timeout | 900 seconds | Longest time one git command may run. |
 
@@ -118,9 +118,13 @@ The normal Pack and its `-all-` file are not changed. Upload the routes file to 
 
 Files in skipped folders and test folders are never included. Then a file goes into the routes pack when:
 
-* it is inside a folder named `route` or `routes` (anywhere in the repo, any case; setting **Route folders**)
-  and its type is one the full pack takes; `matched: in folder routes/`, **or**
-* its type is in **File types searched for route markers** and its name matches a **Route file name pattern** or its content contains
+The routes pack has its own list of file types (**File types for the routes pack**, default
+`.java .xml .yaml .yml .properties .json .vm .conf .cfg .sql .xsd .wsdl .gradle .kts`); the normal pack's
+extension list is not used for it. A file of one of those types goes into the routes pack when:
+
+* it is inside a folder named `route` or `routes` (anywhere in the repo, any case; setting **Route folders**);
+  `matched: in folder routes/`, **or**
+* its name matches a **Route file name pattern** or its content contains
 one of the **Route file markers**. Default markers (plain text, case-sensitive):
 
 | Camel DSL | Markers |

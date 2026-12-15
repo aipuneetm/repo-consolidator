@@ -9,18 +9,16 @@ pack.
 Output file:  <packed_folder>/<PROJECT>/<repo>-routes-<YYYYMMDD-HHMMSS>.txt
 The full pack (<repo>-all-...) is not changed by this module.
 
-A file is a "route file" when it is not in a skipped folder (same
-settings["excluded_dirs"] as the full pack), not test code (see below), and
+The routes pack has its OWN list of file types, settings["route_extensions"]
+(the full pack's list, settings["extensions"], is not used here). A file is a
+"route file" when its type is in that list, it is not in a skipped folder
+(same settings["excluded_dirs"] as the full pack), not test code (see below), and
 
   EITHER it is inside a folder named in settings["route_folders"] (default
-  'route' and 'routes', anywhere on the path, any case) and its extension is
-  one the full pack uses (settings["extensions"]); in our repos the routes
-  usually live in such folders,
+  'route' and 'routes', anywhere on the path, any case); in our repos the
+  routes usually live in such folders,
 
   OR ALL of these are true:
-    * its extension is in settings["route_extensions"] (default .java .xml
-      .yaml .yml, so README/.adoc docs that mention routes are left out) and it
-      is not in a skipped folder (same settings["excluded_dirs"] as the full pack)
     * it is not test code (a folder named 'test' or 'tests' on its path), when
       settings["route_skip_tests"] is true
     * its name matches one of settings["route_file_patterns"]
@@ -71,8 +69,11 @@ DEFAULT_ROUTE_MARKERS = [
     "- routeConfiguration:",
 ]
 
-# Only these file types are searched for routes (documentation is left out).
-DEFAULT_ROUTE_EXTENSIONS = [".java", ".xml", ".yaml", ".yml"]
+# File types the routes pack looks at. Documentation (.md, .adoc, .txt) is left out.
+DEFAULT_ROUTE_EXTENSIONS = [
+    ".java", ".xml", ".yaml", ".yml", ".properties", ".json", ".vm", ".conf",
+    ".cfg", ".sql", ".xsd", ".wsdl", ".gradle", ".kts",
+]
 
 # File names that are always route files (Camel JBang / Camel K naming).
 DEFAULT_ROUTE_FILE_PATTERNS = [
@@ -147,19 +148,13 @@ def pack_routes(repo_dir, project, repo_name, settings, commit="", now=None):
     skip_tests = settings.get("route_skip_tests", True)
     extensions = settings.get("route_extensions", DEFAULT_ROUTE_EXTENSIONS)
     route_folders = settings.get("route_folders", DEFAULT_ROUTE_FOLDERS)
-    folder_extensions = settings["extensions"]  # everything the full pack takes
 
     blocks, packed_paths, skipped = [], [], []
     total_lines = 0
-    all_extensions = list(dict.fromkeys([*extensions, *folder_extensions]))
-    for rel in packer.collect_files(repo_dir, all_extensions, settings["excluded_dirs"]):
+    for rel in packer.collect_files(repo_dir, extensions, settings["excluded_dirs"]):
         if skip_tests and is_test_path(rel):
             continue
-        ext = ("." + rel.rsplit(".", 1)[-1].lower()) if "." in rel.rsplit("/", 1)[-1] else ""
         folder = route_folder_of(rel, route_folders)
-        in_route_folder = bool(folder) and ext in {e.lower() for e in folder_extensions}
-        if not in_route_folder and ext not in {e.lower() for e in extensions}:
-            continue
         display_path = f"{repo_name}/{rel}"
         try:
             content = packer.read_text_file(repo_dir / rel)
@@ -168,7 +163,7 @@ def pack_routes(repo_dir, project, repo_name, settings, commit="", now=None):
             continue
         if content is None:
             continue  # binary
-        if in_route_folder:
+        if folder:
             reason = f"in folder {folder}/"
         else:
             reason = route_match_reason(rel, content, markers, name_patterns)
