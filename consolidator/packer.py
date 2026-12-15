@@ -171,20 +171,22 @@ def render_file_list(paths):
     return "\n".join(lines)
 
 
-def packed_file_name(repo, when):
-    return f"{repo}-all-{when.strftime(TIMESTAMP_FORMAT)}.txt"
+def packed_file_name(repo, when, kind="all"):
+    """'<repo>-<kind>-<YYYYMMDD-HHMMSS>.txt'. kind is 'all' (full pack) or 'routes'."""
+    return f"{repo}-{kind}-{when.strftime(TIMESTAMP_FORMAT)}.txt"
 
 
-def find_packs(packed_folder, repo):
+def find_packs(packed_folder, repo, kind="all"):
     """Return [(Path, datetime), ...] of all packed files of one repo, oldest first.
 
-    Only exact names '<repo>-all-YYYYMMDD-HHMMSS.txt' match, so the packs of
-    a repo called 'svc-api' are never mistaken for packs of 'svc'.
+    Only exact names '<repo>-<kind>-YYYYMMDD-HHMMSS.txt' match, so the packs of
+    a repo called 'svc-api' are never mistaken for packs of 'svc', and a
+    routes pack is never mistaken for a full pack.
     """
     folder = Path(packed_folder)
     if not folder.is_dir():
         return []
-    pattern = re.compile(rf"^{re.escape(repo)}-all-(\d{{8}}-\d{{6}})\.txt$")
+    pattern = re.compile(rf"^{re.escape(repo)}-{re.escape(kind)}-(\d{{8}}-\d{{6}})\.txt$")
     packs = []
     for item in folder.iterdir():
         match = pattern.match(item.name)
@@ -193,20 +195,20 @@ def find_packs(packed_folder, repo):
     return sorted(packs, key=lambda p: p[1])
 
 
-def find_latest_pack(packed_folder, repo):
+def find_latest_pack(packed_folder, repo, kind="all"):
     """Return (Path, datetime) of the newest packed file of a repo, or None."""
-    packs = find_packs(packed_folder, repo)
+    packs = find_packs(packed_folder, repo, kind)
     return packs[-1] if packs else None
 
 
-def remove_old_packs(packed_folder, repo, keep_file):
+def remove_old_packs(packed_folder, repo, keep_file, kind="all"):
     """Delete the older packed files of one repo, keeping keep_file.
 
     Returns (removed names, error messages). Other repos' files are never touched.
     """
     removed, errors = [], []
     keep = Path(keep_file).name
-    for path, _ in find_packs(packed_folder, repo):
+    for path, _ in find_packs(packed_folder, repo, kind):
         if path.name == keep:
             continue
         try:

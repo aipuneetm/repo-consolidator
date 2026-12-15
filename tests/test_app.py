@@ -48,7 +48,7 @@ def test_full_flow(test_settings, fake_bitbucket):
     c.post("/action", data={"action": "pack", "target": "all"})
     page = c.get("/").get_data(as_text=True)
     assert page.count("OK: Packed") == 2
-    assert "Never" not in page
+    assert page.count("Never") == 2  # only the two "Routes file" cells: routes not packed yet
     packed_root = Path(test_settings["packed_folder"])
     # packs are in a sub-folder per project, like the clones
     assert sorted(p.name for p in packed_root.iterdir()) == ["CORE", "PAY"]
@@ -82,6 +82,21 @@ def test_full_flow(test_settings, fake_bitbucket):
     assert len(pay_files) == 1 and pay_files[0] != pay_name
     assert len(list((packed_root / "CORE").iterdir())) == 1
 
+    # "Pack routes" writes a separate routes file next to the full pack
+    fake_bitbucket.commit("PAY", "payment-service",
+                          {"src/main/java/com/acme/PayRoute.java": "class PayRoute extends RouteBuilder { void configure() { from(\"jms:pay\"); } }"}, "api")
+    c.post("/action", data={"action": "update", "target": "PAY/payment-service"})
+    c.post("/action", data={"action": "routes", "target": "all"})
+    results = {r["repo"]: r for r in webapp.LAST_RESULTS}
+    assert results["PAY/payment-service"]["ok"] and "Packed 1 route files" in results["PAY/payment-service"]["message"]
+    assert "No Camel route files found" in results["CORE/common-utils"]["message"]
+    names = sorted(p.name for p in (packed_root / "PAY").iterdir())
+    assert len(names) == 2 and names[0].startswith("payment-service-all-") and names[1].startswith("payment-service-routes-")
+    page = c.get("/").get_data(as_text=True)
+    assert f"/packed/PAY/{names[1]}" in page
+    routes_text = c.get(f"/packed/PAY/{names[1]}").get_data(as_text=True)
+    assert "class PayRoute extends RouteBuilder" in routes_text and "class Pay {}" not in routes_text
+
 
 def test_settings_page_saves(test_settings, settings_file):
     c = client()
@@ -103,8 +118,17 @@ def test_settings_page_saves(test_settings, settings_file):
     assert s["git_timeout_seconds"] == 120
     assert s["replace_old_packs"] is False  # checkbox not ticked in this form post
 
-    c.post("/settings", data={"replace_old_packs": "1", "extensions": ".java", "excluded_dirs": ""})
-    assert settings_module.load_settings()["replace_old_packs"] is True
+    assert s["route_skip_tests"] is False
+    assert s["route_markers"] == []
+
+    c.post("/settings", data={"replace_old_packs": "1", "extensions": ".java", "excluded_dirs": "",
+                              "route_skip_tests": "1", "route_markers": "@A, with comma\n@B",
+                              "route_file_patterns": "*.wsdl, *Api.java", "route_extensions": "JAVA\nxml"})
+    s = settings_module.load_settings()
+    assert s["replace_old_packs"] is True and s["route_skip_tests"] is True
+    assert s["route_markers"] == ["@A, with comma", "@B"]
+    assert s["route_file_patterns"] == ["*.wsdl", "*Api.java"]
+    assert s["route_extensions"] == [".java", ".xml"]
 
     c.post("/settings", data={"reset": "1"})
     s = settings_module.load_settings()

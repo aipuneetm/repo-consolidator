@@ -26,7 +26,7 @@ from pathlib import Path
 
 from flask import Flask, Response, abort, redirect, render_template, request, url_for
 
-from consolidator import git_ops, packer
+from consolidator import git_ops, packer, routes
 from consolidator.repo_list import parse_repo_list
 from consolidator.settings import (
     DEFAULT_SETTINGS,
@@ -48,7 +48,9 @@ def repo_status(settings, ref):
     """Everything the home page shows for one repo."""
     path = git_ops.local_repo_path(settings, ref)
     cloned = git_ops.is_cloned(path)
-    latest = packer.find_latest_pack(packer.project_pack_folder(settings, ref.project), ref.repo)
+    pack_folder = packer.project_pack_folder(settings, ref.project)
+    latest = packer.find_latest_pack(pack_folder, ref.repo)
+    latest_routes = packer.find_latest_pack(pack_folder, ref.repo, routes.KIND)
     return {
         "key": ref.key,
         "project": ref.project,
@@ -59,11 +61,13 @@ def repo_status(settings, ref):
         "commit": git_ops.current_commit(path) if cloned else "",
         "last_pack": latest[1].strftime("%Y-%m-%d %H:%M:%S") if latest else "",
         "last_pack_file": latest[0].name if latest else "",
+        "last_routes": latest_routes[1].strftime("%Y-%m-%d %H:%M:%S") if latest_routes else "",
+        "last_routes_file": latest_routes[0].name if latest_routes else "",
     }
 
 
 def run_action(settings, action, ref):
-    """Run one action ('clone', 'update' or 'pack') for one repo.
+    """Run one action ('clone', 'update', 'pack' or 'routes') for one repo.
 
     Returns a dict with keys: repo, action, ok, message, output.
     """
@@ -77,6 +81,14 @@ def run_action(settings, action, ref):
         path = git_ops.local_repo_path(settings, ref)
         commit = git_ops.current_commit(path) if git_ops.is_cloned(path) else ""
         r = packer.pack_repo(path, ref.project, ref.repo, settings, commit=commit)
+        output = r.output_file
+        if r.skipped:
+            output += "\nSkipped files:\n" + "\n".join(f"  {p}  ({why})" for p, why in r.skipped)
+        return {"ok": r.ok, "message": r.message, "output": output}
+    if action == "routes":
+        path = git_ops.local_repo_path(settings, ref)
+        commit = git_ops.current_commit(path) if git_ops.is_cloned(path) else ""
+        r = routes.pack_routes(path, ref.project, ref.repo, settings, commit=commit)
         output = r.output_file
         if r.skipped:
             output += "\nSkipped files:\n" + "\n".join(f"  {p}  ({why})" for p, why in r.skipped)
@@ -113,7 +125,7 @@ def action():
     """Handle the Clone / Update / Pack buttons.
 
     Form fields:
-        action  clone | update | pack
+        action  clone | update | pack | routes
         target  'PROJECT/repo' for one repo, or 'all' for every repo in the list
                 ('all' + clone only clones missing repos; update/pack only
                  handle repos that are already cloned)
@@ -190,6 +202,10 @@ def settings_page():
             settings["excluded_dirs"] = parse_list(request.form.get("excluded_dirs", ""))
             # A checkbox is only sent by the browser when it is ticked.
             settings["replace_old_packs"] = request.form.get("replace_old_packs") == "1"
+            settings["route_markers"] = parse_list(request.form.get("route_markers", ""), split_commas=False)
+            settings["route_file_patterns"] = parse_list(request.form.get("route_file_patterns", ""))
+            settings["route_skip_tests"] = request.form.get("route_skip_tests") == "1"
+            settings["route_extensions"] = normalize_extensions(parse_list(request.form.get("route_extensions", "")))
             try:
                 settings["git_timeout_seconds"] = max(30, int(request.form.get("git_timeout_seconds", "900")))
             except ValueError:

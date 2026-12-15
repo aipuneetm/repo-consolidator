@@ -22,6 +22,13 @@ Setting keys (see DEFAULT_SETTINGS):
                         <repo>-all-*.txt files so only the newest is kept.
                         false: keep every pack.
     git_timeout_seconds Max seconds a single git command may run.
+    route_markers       Routes pack: text that marks a file as a Camel route file
+                        (e.g. "RouteBuilder", "<camelContext", "- from:").
+    route_file_patterns Routes pack: file names that are always route files
+                        (e.g. "*.camel.yaml").
+    route_skip_tests    Routes pack: leave out files under 'test'/'tests' folders.
+    route_extensions    Routes pack: file types searched for routes
+                        (default .java .xml .yaml .yml; docs are left out).
     last_repo_list      The repo list last pasted on the home page (kept so
                         the page shows it again after a restart).
 """
@@ -29,6 +36,8 @@ Setting keys (see DEFAULT_SETTINGS):
 import json
 import os
 from pathlib import Path
+
+from consolidator.routes import DEFAULT_ROUTE_EXTENSIONS, DEFAULT_ROUTE_FILE_PATTERNS, DEFAULT_ROUTE_MARKERS
 
 # Folder that contains app.py (one level above this package).
 APP_DIR = Path(__file__).resolve().parent.parent
@@ -59,11 +68,15 @@ DEFAULT_SETTINGS = {
     ],
     "replace_old_packs": True,
     "git_timeout_seconds": 900,
+    "route_markers": list(DEFAULT_ROUTE_MARKERS),
+    "route_file_patterns": list(DEFAULT_ROUTE_FILE_PATTERNS),
+    "route_skip_tests": True,
+    "route_extensions": list(DEFAULT_ROUTE_EXTENSIONS),
     "last_repo_list": "",
 }
 
 # Keys whose value is a list of strings (edited as one item per line / comma).
-LIST_KEYS = ("extensions", "excluded_dirs")
+LIST_KEYS = ("extensions", "excluded_dirs", "route_markers", "route_file_patterns", "route_extensions")
 
 
 def load_settings(path=None):
@@ -90,13 +103,17 @@ def save_settings(settings, path=None):
         json.dump(settings, f, indent=2)
 
 
-def parse_list(text):
+def parse_list(text, split_commas=True):
     """Turn text with one item per line (or comma separated) into a clean list.
 
     Empty items are dropped and duplicates removed, keeping the order.
+    With split_commas=False only new lines separate items (used for route
+    markers, which may contain commas).
     """
     items = []
-    for part in text.replace(",", "\n").splitlines():
+    if split_commas:
+        text = text.replace(",", "\n")
+    for part in text.splitlines():
         part = part.strip()
         if part and part not in items:
             items.append(part)

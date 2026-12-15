@@ -23,3 +23,8 @@ jobs:
         run: |
           git clone --depth 1 https://github.com/spring-projects/spring-petclinic "$RUNNER_TEMP/petclinic"
           python tests/smoke_real_repo.py "$RUNNER_TEMP/petclinic" "$RUNNER_TEMP/packed"
+      - name: Routes pack of a real Apache Camel repo (smoke test)
+        shell: bash
+        run: |
+          git clone --depth 1 https://github.com/apache/camel-examples "$RUNNER_TEMP/camel-examples"
+          python tests/smoke_camel_routes.py "$RUNNER_TEMP/camel-examples" "$RUNNER_TEMP/packed-camel"

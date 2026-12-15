@@ -8,6 +8,7 @@ for investigation.
 ```
 PAY/payment-service   ──clone/update──►  C:\Users\you\RepoConsolidator\clones\PAY\payment-service
                       ──pack──────────►  C:\Users\you\RepoConsolidator\packed\PAY\payment-service-all-20261213-173005.txt
+                      ──pack routes───►  C:\Users\you\RepoConsolidator\packed\PAY\payment-service-routes-20261213-173010.txt
 ```
 
 ## Investigation workflow
@@ -16,7 +17,8 @@ PAY/payment-service   ──clone/update──►  C:\Users\you\RepoConsolidator
 2. Paste Copilot's list into Repo Consolidator, one repo per line as `PROJECT/repo`.
 3. Click **Clone** (or **Update** if a clone already exists). If you are in a hurry you can skip this and pack what is already cloned.
 4. Click **Pack** for each repo (or **Pack all cloned**).
-5. Upload the packed `.txt` files to Copilot and ask it to use them as the codebase.
+5. Optional: click **Pack routes** to also make a small file with only the Apache Camel route files.
+6. Upload the packed `.txt` files (and the routes files) to Copilot and ask it to use them as the codebase.
 
 ## Requirements
 
@@ -80,6 +82,10 @@ Edit on the **Settings** page. They are stored in `settings.json` next to `app.p
 | File extensions to pack | `.java .xml .yml .yaml .properties .json .md .txt .adoc .vm .conf .cfg .sql .xsd .wsdl .gradle .kts` | Only these files go into the packed file (case-insensitive). |
 | Folders to skip | `.git .svn .hg .idea .vscode .settings .gradle .mvn target build out bin dist node_modules __pycache__ .venv venv` | Build output, IDE and dependency folders. Matched by name anywhere in the repo, case-insensitive. Remove a name here if real source code lives in such a folder. |
 | Replace old packed files | on | After a successful pack, that repo's older `<repo>-all-*.txt` files are deleted so only the newest stays. Other repos' files are never touched. Untick to keep every pack. |
+| Route file markers | see [Routes pack](#routes-pack) | Text that marks a file as a Camel route file. |
+| Route file name patterns | `*.camel.xml *.camel.yaml *.camel.yml` | File names that are always route files. |
+| File types searched for routes | `.java .xml .yaml .yml` | Docs such as README/.adoc are left out of the routes pack. |
+| Leave out test code | on | Routes pack skips files under folders named `test` or `tests`. |
 | Git timeout | 900 seconds | Longest time one git command may run. |
 
 ## The repo list
@@ -101,6 +107,31 @@ Blank lines and lines starting with `#` are ignored. Lines that cannot be unders
 The git commands run with your normal git setup, so they use your Bitbucket single sign-on
 (Git Credential Manager) or SSH key. The app never asks for or stores passwords.
 Every result has a **details** link that shows the exact git command and its output.
+
+## Routes pack
+
+In a large repo the Camel routes are hard for an AI to find among thousands of files.
+**Pack routes** writes a second, much smaller file with only the route files:
+`<packed folder>\<PROJECT>\<repo>-routes-<YYYYMMDD-HHMMSS>.txt`.
+The normal Pack and its `-all-` file are not changed. Upload the routes file to Copilot as an extra file.
+
+A file goes into the routes pack when its type is in **File types searched for routes**, it is not in a
+skipped folder or test folder, and its name matches a **Route file name pattern** or its content contains
+one of the **Route file markers**. Default markers (plain text, case-sensitive):
+
+| Camel DSL | Markers |
+|-----------|---------|
+| Java | `RouteBuilder` (also matches `EndpointRouteBuilder`, `LambdaRouteBuilder`, company classes like `BaseRouteBuilder`), `RoutesBuilder`, `RouteConfigurationBuilder`, `from("` |
+| XML (Spring, Blueprint, routes files) | `<camelContext`, `<routeContext`, `<routeConfiguration`, `<routeTemplate`, `<routes`, `<route `, `<route>`, `<rests`, `<rest ` |
+| YAML | `- route:`, `- from:`, `- rest:`, `- routeTemplate:`, `- routeConfiguration:` |
+
+Under each `FILE:` line the routes pack shows `matched: <marker>`, the reason the file was picked.
+If routes are missed, add a word that appears in them (for example your company's base route class) to
+**Route file markers** in Settings. If too many files are picked, remove the marker shown in `matched:`.
+When no route file is found, no routes file is written and the result line says so.
+
+Replacing old packs works the same way: a new routes file replaces only that repo's older routes files,
+never its `-all-` file.
 
 ## Packed file format
 
@@ -159,6 +190,7 @@ consolidator/settings.py     Default settings, load/save settings.json
 consolidator/repo_list.py    Parse the pasted repo list into PROJECT/repo pairs
 consolidator/git_ops.py      Build clone URL, run git clone / checkout / pull
 consolidator/packer.py       Find files, read them as text, write the packed .txt
+consolidator/routes.py       Find Camel route files, write the <repo>-routes-<datetime>.txt
 templates/                   HTML pages (Jinja2): base.html, index.html, settings.html
 static/style.css             Page styling
 tests/                       Automated tests (pytest), using local test git repos
