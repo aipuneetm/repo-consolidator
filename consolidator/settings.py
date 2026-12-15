@@ -66,7 +66,7 @@ DEFAULT_SETTINGS = {
     "extensions": [
         ".java", ".xml", ".yml", ".yaml", ".properties", ".json", ".md",
         ".txt", ".adoc", ".vm", ".conf", ".cfg", ".sql", ".xsd", ".wsdl",
-        ".gradle", ".kts", ".jsp", ".py", ".js", ".ts", ".sg", ".groovy",
+        ".gradle", ".kts", ".jsp", ".py", ".js", ".ts", ".sh", ".groovy",
         ".ini", ".env", ".csv", ".kt", ".ftl", ".jrxml", ".tsx", ".cbl",
         ".rpg",
     ],
