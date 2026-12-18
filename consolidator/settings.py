@@ -31,6 +31,10 @@ Setting keys (see DEFAULT_SETTINGS):
                         file of a routes-pack type inside such a folder is taken.
     route_extensions    Routes pack: its own list of file types (separate from
                         "extensions", which is for the full pack only).
+    endpoint_file_patterns  Endpoints pack: file names to pack (default
+                        "*Endpoint.java", any upper/lower case).
+    routes_endpoints_projects  Projects for which "Pack routes" and "Pack
+                        endpoints" are offered (default SPL). Empty = all.
     last_repo_list      The repo list last pasted on the home page (kept so
                         the page shows it again after a restart).
 """
@@ -39,6 +43,7 @@ import json
 import os
 from pathlib import Path
 
+from consolidator.endpoints import DEFAULT_ENDPOINT_FILE_PATTERNS
 from consolidator.routes import (
     DEFAULT_ROUTE_EXTENSIONS,
     DEFAULT_ROUTE_FILE_PATTERNS,
@@ -82,11 +87,14 @@ DEFAULT_SETTINGS = {
     "route_skip_tests": True,
     "route_extensions": list(DEFAULT_ROUTE_EXTENSIONS),
     "route_folders": list(DEFAULT_ROUTE_FOLDERS),
+    "endpoint_file_patterns": list(DEFAULT_ENDPOINT_FILE_PATTERNS),
+    "routes_endpoints_projects": ["SPL"],
     "last_repo_list": "",
 }
 
 # Keys whose value is a list of strings (edited as one item per line / comma).
-LIST_KEYS = ("extensions", "excluded_dirs", "route_markers", "route_file_patterns", "route_extensions", "route_folders")
+LIST_KEYS = ("extensions", "excluded_dirs", "route_markers", "route_file_patterns", "route_extensions", "route_folders",
+             "endpoint_file_patterns", "routes_endpoints_projects")
 
 
 def load_settings(path=None):

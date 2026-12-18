@@ -18,6 +18,8 @@ def test_full_flow(test_settings, fake_bitbucket):
         "target/out.java": "skip me",
     })
     fake_bitbucket.create("CORE", "common-utils", {"build.gradle": "apply plugin: 'java'"})
+    # offer the routes/endpoints packs for every project in this test (default is SPL only)
+    settings_module.save_settings(dict(settings_module.load_settings(), routes_endpoints_projects=[]))
     c = client()
 
     page = c.get("/").get_data(as_text=True)
@@ -48,7 +50,7 @@ def test_full_flow(test_settings, fake_bitbucket):
     c.post("/action", data={"action": "pack", "target": "all"})
     page = c.get("/").get_data(as_text=True)
     assert page.count("OK: Packed") == 2
-    assert page.count("Never") == 2  # only the two "Routes file" cells: routes not packed yet
+    assert page.count("Never") == 4  # only the "Routes file" and "Endpoints file" cells: not packed yet
     packed_root = Path(test_settings["packed_folder"])
     # packs are in a sub-folder per project, like the clones
     assert sorted(p.name for p in packed_root.iterdir()) == ["CORE", "PAY"]
@@ -148,3 +150,56 @@ def test_same_repo_name_in_two_projects(test_settings, fake_bitbucket):
     (pay,), (core,) = list((root / "PAY").iterdir()), list((root / "CORE").iterdir())
     assert "class PayUtil {}" in pay.read_text(encoding="utf-8")
     assert "class CoreUtil {}" in core.read_text(encoding="utf-8")
+
+
+def test_endpoints_pack_only_for_spl(test_settings, fake_bitbucket):
+    endpoint = (
+        "package com.acme.ws;\n"
+        "@Endpoint\n"
+        "public class OrderEndpoint {\n"
+        "  private static final String NS = \"http://acme.com/orders\";\n"
+        "  @PayloadRoot(namespace = NS, localPart = \"GetOrderRequest\")\n"
+        "  @ResponsePayload\n"
+        "  public GetOrderResponse getOrder(@RequestPayload GetOrderRequest r) { return null; }\n"
+        "}\n"
+    )
+    files = {"src/main/java/com/acme/ws/OrderEndpoint.java": endpoint,
+             "src/main/java/com/acme/route/OrderRoute.java": "class OrderRoute extends RouteBuilder {}",
+             "src/main/java/com/acme/Order.java": "class Order {}"}
+    fake_bitbucket.create("SPL", "orders", files)
+    fake_bitbucket.create("PAY", "billing", files)
+    c = client()
+    c.post("/repos", data={"repo_list": "SPL/orders\nPAY/billing"})
+    c.post("/action", data={"action": "clone", "target": "all"})
+    page = c.get("/").get_data(as_text=True)
+    assert page.count('value="endpoints"') == 2  # SPL row button + the "for all" button
+    assert page.count('value="routes"') == 2
+    assert "set up for project(s) SPL only" in page
+
+    # "for all" only handles SPL repos
+    c.post("/action", data={"action": "endpoints", "target": "all"})
+    assert [r["repo"] for r in webapp.LAST_RESULTS] == ["SPL/orders"]
+    assert webapp.LAST_RESULTS[0]["ok"], webapp.LAST_RESULTS[0]["message"]
+    assert "Packed 1 endpoint files" in webapp.LAST_RESULTS[0]["message"]
+    c.post("/action", data={"action": "routes", "target": "all"})
+    assert [r["repo"] for r in webapp.LAST_RESULTS] == ["SPL/orders"]
+
+    # a direct request for another project is refused
+    c.post("/action", data={"action": "endpoints", "target": "PAY/billing"})
+    assert not webapp.LAST_RESULTS[0]["ok"] and "only set up for project(s) SPL" in webapp.LAST_RESULTS[0]["message"]
+    root = Path(test_settings["packed_folder"])
+    assert not (root / "PAY").exists()
+
+    names = sorted(p.name for p in (root / "SPL").iterdir())
+    assert [n.split("-")[1] for n in names] == ["endpoints", "routes"]
+    page = c.get("/").get_data(as_text=True)
+    assert f"/packed/SPL/{names[0]}" in page
+    text = c.get(f"/packed/SPL/{names[0]}").get_data(as_text=True)
+    assert "# ENDPOINT LIST (1 files)" in text
+    assert '@PayloadRoot(namespace = NS, localPart = "GetOrderRequest")' in text
+    assert "class Order {}" not in text
+
+    # project list is editable: lower case works, empty means all projects
+    c.post("/settings", data={"routes_endpoints_projects": "spl\npay", "extensions": ".java"})
+    c.post("/action", data={"action": "endpoints", "target": "PAY/billing"})
+    assert webapp.LAST_RESULTS[0]["ok"]

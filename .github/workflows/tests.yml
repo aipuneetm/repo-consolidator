@@ -28,3 +28,9 @@ jobs:
         run: |
           git clone --depth 1 https://github.com/apache/camel-examples "$RUNNER_TEMP/camel-examples"
           python tests/smoke_camel_routes.py "$RUNNER_TEMP/camel-examples" "$RUNNER_TEMP/packed-camel"
+      - name: Endpoints pack of real Apache Camel components (smoke test)
+        shell: bash
+        run: |
+          git clone --depth 1 --filter=blob:none --sparse https://github.com/apache/camel "$RUNNER_TEMP/camel"
+          git -C "$RUNNER_TEMP/camel" sparse-checkout set components/camel-jms components/camel-kafka components/camel-cxf components/camel-spring-parent/camel-spring-ws components/camel-rest
+          python tests/smoke_endpoints.py "$RUNNER_TEMP/camel" "$RUNNER_TEMP/packed-endpoints"

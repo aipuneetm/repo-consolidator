@@ -38,18 +38,19 @@
 {% if statuses %}
 <section>
   <h2>2. Clone or update, then 3. Pack</h2>
-  <p class="hint"><b>Pack</b> writes the whole repo to &lt;repo&gt;-all-&lt;datetime&gt;.txt. <b>Pack routes</b> writes only the Apache Camel route files (files in route/routes folders, plus Java, XML and YAML route definitions elsewhere) to a separate &lt;repo&gt;-routes-&lt;datetime&gt;.txt.</p>
+  <p class="hint"><b>Pack</b> writes the whole repo to &lt;repo&gt;-all-&lt;datetime&gt;.txt. <b>Pack routes</b> writes only the Apache Camel route files (files in route/routes folders, plus Java, XML and YAML route definitions elsewhere) to a separate &lt;repo&gt;-routes-&lt;datetime&gt;.txt. <b>Pack endpoints</b> writes the *Endpoint.java files, with an endpoint list on top, to &lt;repo&gt;-endpoints-&lt;datetime&gt;.txt. Routes and endpoints packs are offered for project(s) {{ settings.routes_endpoints_projects|join(", ") or "all" }}.</p>
   <div class="bulk">
     <form method="post" action="{{ url_for('action') }}"><input type="hidden" name="action" value="clone"><input type="hidden" name="target" value="all"><button>Clone all missing</button></form>
     <form method="post" action="{{ url_for('action') }}"><input type="hidden" name="action" value="update"><input type="hidden" name="target" value="all"><button>Update all cloned</button></form>
     <form method="post" action="{{ url_for('action') }}"><input type="hidden" name="action" value="pack"><input type="hidden" name="target" value="all"><button class="primary">Pack all cloned</button></form>
     <form method="post" action="{{ url_for('action') }}"><input type="hidden" name="action" value="routes"><input type="hidden" name="target" value="all"><button>Pack routes for all cloned</button></form>
+    <form method="post" action="{{ url_for('action') }}"><input type="hidden" name="action" value="endpoints"><input type="hidden" name="target" value="all"><button>Pack endpoints for all cloned</button></form>
     <form method="post" action="{{ url_for('open_packed_folder') }}"><button>Open packed folder</button></form>
   </div>
   <p class="hint">Clones go to <code>{{ settings.clone_base_folder }}</code>. Packed files go to <code>{{ settings.packed_folder }}</code>, in a sub-folder per project. Branch: <code>{{ settings.branch }}</code>.</p>
 
   <table>
-    <tr><th>Repo</th><th>Local clone</th><th>Git</th><th>Last packed</th><th>Pack</th><th>Routes file</th><th>Routes</th></tr>
+    <tr><th>Repo</th><th>Local clone</th><th>Git</th><th>Last packed</th><th>Pack</th><th>Routes file</th><th>Routes</th><th>Endpoints file</th><th>Endpoints</th></tr>
     {% for s in statuses %}
     <tr>
       <td><strong>{{ s.key }}</strong><br><span class="small">{{ s.url }}</span></td>
@@ -78,6 +79,7 @@
           <button name="action" value="pack" {% if not s.cloned %}disabled title="Clone first"{% endif %}>Pack</button>
         </form>
       </td>
+      {% if s.special_packs %}
       <td>
         {% if s.last_routes %}{{ s.last_routes }}<br><span class="small">{{ s.last_routes_file }}</span>
           <a class="small" href="{{ url_for('view_packed', project=s.project, name=s.last_routes_file) }}" target="_blank">view</a>
@@ -89,6 +91,20 @@
           <button name="action" value="routes" {% if not s.cloned %}disabled title="Clone first"{% endif %}>Pack routes</button>
         </form>
       </td>
+      <td>
+        {% if s.last_endpoints %}{{ s.last_endpoints }}<br><span class="small">{{ s.last_endpoints_file }}</span>
+          <a class="small" href="{{ url_for('view_packed', project=s.project, name=s.last_endpoints_file) }}" target="_blank">view</a>
+        {% else %}<span class="muted">Never</span>{% endif %}
+      </td>
+      <td>
+        <form method="post" action="{{ url_for('action') }}">
+          <input type="hidden" name="target" value="{{ s.key }}">
+          <button name="action" value="endpoints" {% if not s.cloned %}disabled title="Clone first"{% endif %}>Pack endpoints</button>
+        </form>
+      </td>
+      {% else %}
+      <td colspan="4" class="muted small">Routes and endpoints packs are set up for project(s) {{ settings.routes_endpoints_projects|join(", ") }} only.</td>
+      {% endif %}
     </tr>
     {% endfor %}
   </table>

@@ -26,7 +26,7 @@ from pathlib import Path
 
 from flask import Flask, Response, abort, redirect, render_template, request, url_for
 
-from consolidator import git_ops, packer, routes
+from consolidator import endpoints, git_ops, packer, routes
 from consolidator.repo_list import parse_repo_list
 from consolidator.settings import (
     DEFAULT_SETTINGS,
@@ -51,6 +51,7 @@ def repo_status(settings, ref):
     pack_folder = packer.project_pack_folder(settings, ref.project)
     latest = packer.find_latest_pack(pack_folder, ref.repo)
     latest_routes = packer.find_latest_pack(pack_folder, ref.repo, routes.KIND)
+    latest_endpoints = packer.find_latest_pack(pack_folder, ref.repo, endpoints.KIND)
     return {
         "key": ref.key,
         "project": ref.project,
@@ -63,11 +64,28 @@ def repo_status(settings, ref):
         "last_pack_file": latest[0].name if latest else "",
         "last_routes": latest_routes[1].strftime("%Y-%m-%d %H:%M:%S") if latest_routes else "",
         "last_routes_file": latest_routes[0].name if latest_routes else "",
+        "last_endpoints": latest_endpoints[1].strftime("%Y-%m-%d %H:%M:%S") if latest_endpoints else "",
+        "last_endpoints_file": latest_endpoints[0].name if latest_endpoints else "",
+        "special_packs": special_packs_allowed(settings, ref),
     }
 
 
+# Actions that are only offered for the projects in settings["routes_endpoints_projects"].
+SPECIAL_ACTIONS = ("routes", "endpoints")
+
+
+def special_packs_allowed(settings, ref):
+    """True if 'Pack routes' and 'Pack endpoints' apply to this repo's project.
+
+    Projects are compared without regard to upper/lower case. An empty list
+    in settings means: all projects.
+    """
+    projects = {p.lower() for p in settings.get("routes_endpoints_projects", [])}
+    return not projects or ref.project.lower() in projects
+
+
 def run_action(settings, action, ref):
-    """Run one action ('clone', 'update', 'pack' or 'routes') for one repo.
+    """Run one action ('clone', 'update', 'pack', 'routes' or 'endpoints') for one repo.
 
     Returns a dict with keys: repo, action, ok, message, output.
     """
@@ -81,6 +99,18 @@ def run_action(settings, action, ref):
         path = git_ops.local_repo_path(settings, ref)
         commit = git_ops.current_commit(path) if git_ops.is_cloned(path) else ""
         r = packer.pack_repo(path, ref.project, ref.repo, settings, commit=commit)
+        output = r.output_file
+        if r.skipped:
+            output += "\nSkipped files:\n" + "\n".join(f"  {p}  ({why})" for p, why in r.skipped)
+        return {"ok": r.ok, "message": r.message, "output": output}
+    if action in SPECIAL_ACTIONS and not special_packs_allowed(settings, ref):
+        allowed = ", ".join(settings.get("routes_endpoints_projects", []))
+        return {"ok": False, "output": "",
+                "message": f"'{action}' is only set up for project(s) {allowed} (see Settings)."}
+    if action == "endpoints":
+        path = git_ops.local_repo_path(settings, ref)
+        commit = git_ops.current_commit(path) if git_ops.is_cloned(path) else ""
+        r = endpoints.pack_endpoints(path, ref.project, ref.repo, settings, commit=commit)
         output = r.output_file
         if r.skipped:
             output += "\nSkipped files:\n" + "\n".join(f"  {p}  ({why})" for p, why in r.skipped)
@@ -125,7 +155,7 @@ def action():
     """Handle the Clone / Update / Pack buttons.
 
     Form fields:
-        action  clone | update | pack | routes
+        action  clone | update | pack | routes | endpoints
         target  'PROJECT/repo' for one repo, or 'all' for every repo in the list
                 ('all' + clone only clones missing repos; update/pack only
                  handle repos that are already cloned)
@@ -143,6 +173,8 @@ def action():
             repos = [r for r in repos if r.key not in cloned]
         else:
             repos = [r for r in repos if r.key in cloned]
+        if action_name in SPECIAL_ACTIONS:  # "for all": only the projects they apply to
+            repos = [r for r in repos if special_packs_allowed(settings, r)]
 
     LAST_RESULTS.clear()
     started = datetime.now().strftime("%H:%M:%S")
@@ -206,6 +238,8 @@ def settings_page():
             settings["route_file_patterns"] = parse_list(request.form.get("route_file_patterns", ""))
             settings["route_skip_tests"] = request.form.get("route_skip_tests") == "1"
             settings["route_folders"] = parse_list(request.form.get("route_folders", ""))
+            settings["endpoint_file_patterns"] = parse_list(request.form.get("endpoint_file_patterns", ""))
+            settings["routes_endpoints_projects"] = parse_list(request.form.get("routes_endpoints_projects", ""))
             settings["route_extensions"] = normalize_extensions(parse_list(request.form.get("route_extensions", "")))
             try:
                 settings["git_timeout_seconds"] = max(30, int(request.form.get("git_timeout_seconds", "900")))

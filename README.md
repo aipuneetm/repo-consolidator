@@ -9,6 +9,9 @@ for investigation.
 PAY/payment-service   ──clone/update──►  C:\Users\you\RepoConsolidator\clones\PAY\payment-service
                       ──pack──────────►  C:\Users\you\RepoConsolidator\packed\PAY\payment-service-all-20261213-173005.txt
                       ──pack routes───►  C:\Users\you\RepoConsolidator\packed\PAY\payment-service-routes-20261213-173010.txt
+                      ──pack endpoints►  C:\Users\you\RepoConsolidator\packed\PAY\payment-service-endpoints-20261213-173015.txt
+
+(Pack routes and Pack endpoints are offered only for the projects listed in Settings, by default SPL.)
 ```
 
 ## Investigation workflow
@@ -17,7 +20,8 @@ PAY/payment-service   ──clone/update──►  C:\Users\you\RepoConsolidator
 2. Paste Copilot's list into Repo Consolidator, one repo per line as `PROJECT/repo`.
 3. Click **Clone** (or **Update** if a clone already exists). If you are in a hurry you can skip this and pack what is already cloned.
 4. Click **Pack** for each repo (or **Pack all cloned**).
-5. Optional: click **Pack routes** to also make a small file with only the Apache Camel route files.
+5. Optional, for SPL repos: click **Pack routes** for a small file with only the Apache Camel route files,
+   and **Pack endpoints** for a file with only the `*Endpoint.java` files and an endpoint list.
 6. Upload the packed `.txt` files (and the routes files) to Copilot and ask it to use them as the codebase.
 
 ## Requirements
@@ -82,11 +86,13 @@ Edit on the **Settings** page. They are stored in `settings.json` next to `app.p
 | File extensions to pack (normal pack) | `.java .xml .yml .yaml .properties .json .md .txt .adoc .vm .conf .cfg .sql .xsd .wsdl .gradle .kts .jsp .py .js .ts .sh .groovy .ini .env .csv .kt .ftl .jrxml .tsx .cbl .rpg` | Only these files go into the packed file (case-insensitive). A file named just `.env` counts as `.env`. **Note:** `.env` and some `.properties`/`.ini` files can hold passwords or keys; check before uploading a pack. |
 | Folders to skip | `.git .svn .hg .idea .vscode .settings .gradle .mvn target build out bin dist node_modules __pycache__ .venv venv` | Build output, IDE and dependency folders. Matched by name anywhere in the repo, case-insensitive. Remove a name here if real source code lives in such a folder. |
 | Replace old packed files | on | After a successful pack, that repo's older `<repo>-all-*.txt` files are deleted so only the newest stays. Other repos' files are never touched. Untick to keep every pack. |
+| Projects with routes and endpoints packs | `SPL` | **Pack routes** and **Pack endpoints** are offered only for repos of these Bitbucket projects (any case). Empty = all projects. |
+| Endpoint file name patterns | `*Endpoint.java` | Files packed by **Pack endpoints** (any upper/lower case). |
 | Route file markers | see [Routes pack](#routes-pack) | Text that marks a file as a Camel route file. |
 | Route file name patterns | `*.camel.xml *.camel.yaml *.camel.yml` | File names that are always route files. |
 | Route folders | `route routes` | Every routes-pack file type inside a folder with one of these names goes into the routes pack. |
 | File types for the routes pack | `.java .xml .yaml .yml .properties .json .vm .conf .cfg .sql .xsd .wsdl .gradle .kts` | The routes pack's own list, separate from the normal pack's extensions. Docs such as README/.adoc are left out. |
-| Leave out test code | on | Routes pack skips files under folders named `test` or `tests`. |
+| Leave out test code | on | Routes and endpoints packs skip files under folders named `test` or `tests`. |
 | Git timeout | 900 seconds | Longest time one git command may run. |
 
 ## The repo list
@@ -140,6 +146,39 @@ When no route file is found, no routes file is written and the result line says 
 
 Replacing old packs works the same way: a new routes file replaces only that repo's older routes files,
 never its `-all-` file.
+
+## Endpoints pack
+
+**Pack endpoints** (for the projects in Settings, by default SPL) writes a third file with only the
+`*Endpoint.java` files: `<packed folder>\<PROJECT>\<repo>-endpoints-<YYYYMMDD-HHMMSS>.txt`.
+The normal pack and the routes pack are not changed. Test code and skipped folders are left out.
+
+The file starts with an **ENDPOINT LIST**: for each endpoint file, its path, class name, the annotations
+that define an endpoint, and URI text constants found in the code. Then the full source of each file follows.
+
+```text
+################################################################################
+# ENDPOINT LIST (2 files)
+################################################################################
+orders-service/src/main/java/com/spl/orders/ws/OrderEndpoint.java
+  class: OrderEndpoint
+  @Endpoint
+  @PayloadRoot(namespace = NAMESPACE_URI, localPart = "GetOrderRequest")
+  uri: http://spl.com/orders/v1
+
+orders-service/src/main/java/com/spl/billing/BillingEndpoint.java
+  class: BillingEndpoint
+  uri: jms:queue:spl.billing.in
+  uri: cxf:bean:billingService?dataFormat=PAYLOAD
+```
+
+Annotations listed: Spring WS (`@Endpoint`, `@PayloadRoot`, `@SoapAction`, `@Action`, `@Namespace`), Camel
+(`@UriEndpoint`), JAX-WS (`@WebService`, `@WebServiceProvider`, `@WebMethod`, `@SOAPBinding`), JAX-RS
+(`@Path`, `@GET`, `@POST`, `@PUT`, `@DELETE`, `@PATCH`, `@Produces`, `@Consumes`) and Spring MVC
+(`@RestController`, `@Controller`, `@RequestMapping`, `@GetMapping`, `@PostMapping`, `@PutMapping`,
+`@DeleteMapping`, `@PatchMapping`). URIs are text constants that look like `scheme:something`
+(for example `jms:queue:x`, `direct:x`, `http://host/x`); at most 15 per file are listed. Commented-out
+code is ignored. A new endpoints file replaces only that repo's older endpoints files.
 
 ## Packed file format
 
@@ -199,6 +238,7 @@ consolidator/repo_list.py    Parse the pasted repo list into PROJECT/repo pairs
 consolidator/git_ops.py      Build clone URL, run git clone / checkout / pull
 consolidator/packer.py       Find files, read them as text, write the packed .txt
 consolidator/routes.py       Find Camel route files, write the <repo>-routes-<datetime>.txt
+consolidator/endpoints.py    Find *Endpoint.java files, build the endpoint list, write <repo>-endpoints-<datetime>.txt
 templates/                   HTML pages (Jinja2): base.html, index.html, settings.html
 static/style.css             Page styling
 tests/                       Automated tests (pytest), using local test git repos
